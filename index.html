@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tour Express</title>
+<meta name="description" content="Programmation conversationnelle de tournage, hors ligne.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<header>
+  <img src="icones/logo.svg" alt="" width="46" height="34"><span class="marque">Tour<br>Express</span>
+  <select id="lib" aria-label="Pièce ouverte"></select>
+  <button id="ouvrirMenu" data-a="menu" aria-label="Menu" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="4" d="M12 5v.01M12 12v.01M12 19v.01"/></svg></button>
+  <div id="menu" hidden></div>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</header>
+<div id="maj" hidden role="status">Une nouvelle version est prête.<button id="installerMaj">Mettre à jour</button></div>
+<div class="lay">
+  <div id="scr">
+    <button id="ret" data-a="fin" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Usinage</button>
+    <div id="dessin">
+      <canvas id="cv" role="img" aria-label="Dessin de la pièce"></canvas>
+      <div id="lz"><button id="zp" aria-label="Agrandir"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15.5 15.5 21 21M10 7v6M7 10h6"/></svg></button><button id="zo" aria-label="Réduire" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15.5 15.5 21 21M7 10h6"/></svg></button><button id="z1" aria-label="Voir toute la pièce" hidden>Tout</button><span id="zt"></span></div>
+      <button id="cotes" data-a="cotes" aria-label="Afficher les cotes"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M21 5v14M3 12h18M7 9l-4 3 4 3M17 9l4 3-4 3"/></svg></button>
+    </div>
+    <div id="msg" role="status"></div>
+  </div>
+  <main id="main"></main>
+</div>
+<nav><div role="tablist" id="tabs"></div></nav>
+<script src="src/version.js"></script>
+<script src="src/moteur/01_geometrie.js"></script>
+<script src="src/moteur/02_resolution.js"></script>
+<script src="src/moteur/03_contour.js"></script>
+<script src="src/moteur/04_outils.js"></script>
+<script src="src/moteur/05_gamme.js"></script>
+<script src="src/moteur/06_accessibilite.js"></script>
+<script src="src/moteur/07_points.js"></script>
+<script src="src/moteur/08_parcours.js"></script>
+<script src="src/moteur/09_programme.js"></script>
+<script src="src/moteur/10_simulation.js"></script>
+<script src="src/moteur/11_surepaisseurs.js"></script>
+<script src="src/moteur/12_exemples.js"></script>
+<script src="src/interface/01_etat.js"></script>
+<script src="src/interface/02_profil.js"></script>
+<script src="src/interface/03_outils.js"></script>
+<script src="src/interface/04_usinage.js"></script>
+<script src="src/interface/05_messages.js"></script>
+<script src="src/interface/06_dessin.js"></script>
+<script src="src/interface/07_cotation.js"></script>
+<script src="src/interface/08_pages.js"></script>
+<script src="src/interface/interface.js"></script>
+<script src="src/hors_ligne.js"></script>
+</body>
+</html>
