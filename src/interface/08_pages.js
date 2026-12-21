@@ -41,6 +41,7 @@ const TRACES = {
   avant: 'M9 5l8 7-8 7',
   arriere: 'M15 5l-8 7 8 7',
   cotes: 'M3 5v14M21 5v14M3 12h18M7 9l-4 3 4 3M17 9l4 3-4 3',
+  baguette: 'M4 20L15 9M13 7l4 4M18 3v4M16 5h4M20 12v3M18.5 13.5h3M9 3v3M7.5 4.5h3',
   fleche: 'M4 12h15M13 6l6 6-6 6',
   A: 'M4 18A15 15 0 0 1 20 6',
   C: 'M4 20V11l7-7h9',
@@ -342,10 +343,12 @@ function pageUsinage() {
     return `<button class="retour" data-a="noaj">${icone('retour')}Usinage</button><h2>Ajouter une opération</h2>${FAMILLES.map(([n, k]) => `<h3>${n}</h3><div class="types">${k.map(q => `<button data-a="type" data-k="${q}">${OPERATIONS[q][0]}</button>`).join('')}</div>`).join('')}`;
   const manquants = nomsManquants(),
     pret = !contour.E.length && contour.turn.length > 0;
-  return `<div class="titre"><h2>${icone('ops')}Usinage</h2><button class="auto" data-a="auto" ${pret && manquants.length ? '' : 'disabled'}>${ETINCELLE}Automatique</button></div>
+  return `<div class="titre"><h2>${icone('ops')}Usinage</h2><button class="auto" data-a="auto" ${pret && !travail ? '' : 'disabled'}>${ETINCELLE}Automatique</button></div>
 ${!pret ? '<p class="mal">Termine d\'abord le profil.</p>' : !piece.ops.length ? "<p>La gamme est vide. « Automatique » la remplit d'après le profil, ou ajoute tes opérations une par une.</p>" : manquants.length ? `<p class="alerte">Pas encore prévu : ${manquants.join(', ').toLowerCase()}.</p>` : ''}
+${htmlTravail()}${htmlBilan()}
 ${regrouperEnUnites(piece.ops).map(carteUsinage).join('')}
-<div class="row"><button class="${piece.ops.length ? 'pri' : ''}" data-a="aj">${icone('plus')}Ajouter une opération</button></div>
+<div class="row"><button data-a="aj">${icone('plus')}Ajouter une opération</button>${piece.ops.length ? `<button class="pri" data-a="optimiser" ${travail || codeBloque() || controle.E.length ? 'disabled' : ''}>${icone('baguette')}Optimiser</button>` : ''}</div>
+${piece.ops.length ? champCase('vite', 'Rouler plus vite à vide') + '<p class="hint">Même trajectoire, vitesse plus grande seulement là où l\'outil est loin de la matière.</p>' : ''}
 ${piece.ops.length ? `<div class="row"><button class="del" data-a="vide">${confirmation ? 'Confirmer : vider la gamme' : 'Vider la gamme'}</button></div>` : ''}`;
 }
 

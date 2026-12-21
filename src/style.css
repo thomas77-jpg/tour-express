@@ -205,6 +205,22 @@ dd { margin: 0; font-weight: 700; }
 .types button { min-height: 56px; }
 .dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; flex: none; }
 
+.travail { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.travail #travail { flex: 1; min-width: 0; }
+.roue { width: 24px; height: 24px; flex: none; border-radius: 50%; border: 3px solid #cfe0fb; border-top-color: var(--acc); animation: tourne 0.9s linear infinite; }
+@keyframes tourne { to { transform: rotate(1turn); } }
+.bilan { border-color: #9cc3ff; background: #f5f9ff; }
+.bilan ul { margin: 0 0 8px; padding-left: 20px; }
+.bilan li { margin: 4px 0; }
+.bilan p { font-size: 14px; }
+.bilan small { display: block; color: var(--mut); font-size: 14px; }
+.manque { background: var(--warnbg); color: var(--warn); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.manque small { color: var(--warn); }
+.manque button { margin-top: 8px; width: 100%; color: var(--ink); }
+.avant-apres { display: flex; align-items: center; gap: 8px; font-size: 18px; margin-bottom: 8px; white-space: nowrap; }
+.avant-apres span { color: var(--mut); }
+.avant-apres em { font-style: normal; font-weight: 700; font-size: 15px; color: var(--good); background: var(--goodbg); border-radius: 8px; padding: 2px 8px; }
+
 /* ---- simulation */
 .commandes { display: flex; justify-content: center; gap: 12px; margin: 4px 0 10px; }
 .commandes button { width: 50px; height: 50px; border-radius: 50%; padding: 0; }

@@ -39,7 +39,7 @@ function afficherMessages() {
     if (controle && !parcours.E.length) controle.E.forEach(x => put(x, { er: 1, ...controle.inf[x] }));
     alertesNonMontes().forEach(q => put(q.m, { er: 1, nm: q.id }));
     if (controle && !parcours.E.length) controle.restes.forEach(q => put(q.m, { rs: 1 }));
-    parcours.W.forEach(x => put(x, { ...parcours.inf[x] }));
+    parcours.W.filter(x => !limiteDejaReprise(x)).forEach(x => put(x, { ...parcours.inf[x] }));
     if (!sauvegardeOk) put(sv, { fixe: 1 });
     m.className = !listeMessages.length ? '' : listeMessages[0].er ? 'e' : 'w';
     m.innerHTML = !listeMessages.length
@@ -243,12 +243,8 @@ function recalculerTout() {
   numeroCalcul++;
   contour = construireContour(piece);
   try {
-    parcours = genererParcours(piece, donnees.t);
-    if (!parcours.E.length && parcours.ops.length) {
-      programme = ecrireProgramme(piece, parcours, donnees.post);
-      controle = controlerProgramme(piece, parcours, programme);
-      preparerSimulation();
-    } else controle = null;
+    ({ parcours, programme, controle } = calculerProgramme(piece, donnees.t, donnees.post));
+    if (controle) preparerSimulation();
   } catch (x) {
     parcours = {
       E: [{ i: null, m: "Ce profil n'a pas pu être calculé (" + x.message + ')' }],

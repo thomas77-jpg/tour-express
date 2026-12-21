@@ -759,11 +759,7 @@ document.addEventListener('click', e => {
     toutAfficher();
     remonter();
   } else if (a === 'auto') {
-    for (const o of operationsManquantes()) {
-      const k = piece.ops.findIndex(q => ORDRE_OPERATIONS.indexOf(q.k) > ORDRE_OPERATIONS.indexOf(o.k));
-      k < 0 ? piece.ops.push(o) : piece.ops.splice(k, 0, o);
-    }
-    toutAfficher();
+    lancerAutomatique();
   } else if (a === 'vide') {
     if (!confirmation) {
       confirmation = true;

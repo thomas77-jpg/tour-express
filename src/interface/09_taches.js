@@ -1,0 +1,160 @@
+// Tour Express - Automatique et Optimiser
+//
+// Les recherches longues (moteur 13 et 14) sont faites petit bout par petit bout, pour que l'écran
+// ne se fige pas. Si la pièce ou les outils changent pendant ce temps, la recherche est abandonnée.
+
+let travail = null; // recherche en cours : { texte }
+let bilan = null; // résultat affiché dans l'onglet Usinage : { type: 'auto' | 'opti', id de la pièce, ... }
+let numeroTache = 0;
+
+const etatPiece = () => JSON.stringify([piece, donnees.t, donnees.post]);
+
+function lancerTache(recherche, fini) {
+  const n = ++numeroTache,
+    avant = etatPiece();
+  bilan = null;
+  travail = { texte: 'Calcul…' };
+  afficherPage();
+  remonter();
+  const arreter = () => {
+    travail = null;
+    if (onglet === 'ops') afficherPage();
+  };
+  const pas = () => {
+    if (n !== numeroTache) return;
+    if (etatPiece() !== avant) return arreter();
+    let r;
+    try {
+      r = recherche.next();
+    } catch (e) {
+      bilan = { type: 'erreur', piece: piece.id, texte: "La recherche n'a pas abouti (" + e.message + '). La gamme n\'a pas changé.' };
+      return arreter();
+    }
+    if (r.done) {
+      travail = null;
+      fini(r.value);
+      return;
+    }
+    travail.texte = r.value;
+    const t = $('#travail');
+    if (t) t.textContent = r.value;
+    setTimeout(pas, 20);
+  };
+  setTimeout(pas, 30);
+}
+
+// ---------- Automatique
+function lancerAutomatique() {
+  const gammeAvant = piece.ops;
+  lancerTache(gammeComplete(JSON.parse(JSON.stringify(piece)), donnees.t), r => {
+    const change = r.ajouts.length || r.reprises.length;
+    if (change) piece.ops = r.ops;
+    bilan = { type: 'auto', piece: piece.id, ajouts: r.ajouts, reprises: r.reprises, manques: r.manques, gammeAvant: change ? gammeAvant : null };
+    toutAfficher();
+  });
+}
+
+// ---------- Optimiser
+function lancerOptimisation() {
+  lancerTache(optimiserGamme(JSON.parse(JSON.stringify(piece)), donnees.t, donnees.post), r => {
+    const { piece: optimisee, ...reste } = r;
+    bilan = { type: 'opti', ...reste, piece: piece.id, optimisee, etat: etatPiece() };
+    if (onglet === 'ops') afficherPage();
+  });
+}
+
+const htmlTravail = () =>
+  travail ? `<div class="el travail" role="status"><span class="roue"></span><span id="travail">${echapper(travail.texte)}</span><button data-a="stopTache">Arrêter</button></div>` : '';
+
+// Carte de résultat, au-dessus de la liste des usinages.
+function htmlBilan() {
+  if (!bilan || bilan.piece !== piece.id) return '';
+  if (bilan.type === 'erreur') return `<div class="el avert">${echapper(bilan.texte)}</div>`;
+  return bilan.type === 'auto' ? htmlBilanAuto() : htmlBilanOpti();
+}
+
+function htmlBilanAuto() {
+  const { ajouts, reprises, manques, gammeAvant } = bilan,
+    L = [];
+  if (ajouts.length) L.push(`<li>Ajouté : ${ajouts.map(a => a.toLowerCase()).join(', ')}</li>`);
+  // un même outil peut servir en ébauche et en finition : une seule ligne
+  for (const t of new Set(reprises.map(r => r.outil))) {
+    const types = reprises.filter(r => r.outil === t).map(r => OPERATIONS[r.type][0].toLowerCase());
+    L.push(`<li>Brut restant repris avec <b>T${t.t} ${echapper(t.nom)}</b> (${types.join(' et ')})</li>`);
+  }
+  if (!L.length && !manques.length) L.push('<li>Rien à ajouter : la gamme est complète et il ne reste pas de brut.</li>');
+  const manque = manques
+    .map(
+      (m, i) => `<div class="manque"><b>${m.aucun ? '' : 'Il manque : '}${echapper(m.nom)}</b><small>${echapper(m.raison)}</small>${
+        m.id !== undefined ? `<button data-a="mon" data-go="1" data-id="${m.id}">Le monter</button>` : m.outil ? `<button data-a="jai" data-v="${i}">J'ai cet outil : l'ajouter</button>` : ''
+      }</div>`,
+    )
+    .join('');
+  return `<div class="el bilan">${L.length ? `<ul>${L.join('')}</ul>` : ''}${manque}<div class="row">${gammeAvant ? '<button data-a="annulerAuto">Annuler</button>' : ''}<button data-a="fermerBilan">OK</button></div></div>`;
+}
+
+function htmlBilanOpti() {
+  if (bilan.erreurs) return `<div class="el avert">Corrige d'abord les points signalés en rouge.</div>`;
+  const { avant, apres, gains } = bilan,
+    d = avant.temps - apres.temps;
+  if (!gains.length)
+    return `<div class="el bilan"><b>Rien à gagner sans risque</b><p>Le parcours est déjà bon : ${dureeTexte(avant.temps)}. ${conseilConditions()}</p><div class="row"><button data-a="fermerBilan">OK</button></div></div>`;
+  return `<div class="el bilan"><div class="avant-apres"><span>${dureeTexte(avant.temps)}</span>${icone('fleche')}<b>${dureeTexte(apres.temps)}</b>${d >= 1 ? `<em>-${Math.round((100 * d) / avant.temps)} %</em>` : ''}</div>
+<ul>${gains.map(g => `<li><b>${echapper(g.quoi)}</b>${g.temps >= 1 ? ' : ' + dureeTexte(g.temps) + ' gagnées' : ''}<small>${echapper(g.detail)}</small></li>`).join('')}</ul>
+<p>Contrôlé en simulation : pas de collision ni d'entaille, pas plus de brut restant. ${conseilConditions()}</p>
+<div class="row"><button class="pri" data-a="appliquerOpti">Appliquer</button><button data-a="fermerBilan">Laisser comme avant</button></div></div>`;
+}
+
+// Où part le temps : utile pour savoir quoi régler soi-même.
+function conseilConditions() {
+  if (!controle) return '';
+  const total = tempsTotal(controle);
+  let long = null;
+  parcours.ops.forEach((o, i) => {
+    const t = controle.tm[i][0];
+    if (!long || t > long.t) long = { t, nom: o.lib };
+  });
+  if (!long || long.t < 0.35 * total) return '';
+  return `Le plus long : ${echapper(long.nom.toLowerCase())} (${Math.round((100 * long.t) / total)} % du temps). Pour gagner plus, c'est sa passe ou son avance qu'il faut revoir, si l'outil et la machine suivent.`;
+}
+
+// Une alerte « la plaquette est limitée » n'a plus d'intérêt si un autre outil reprend la zone
+// et qu'il ne reste rien à la fin.
+function limiteDejaReprise(message) {
+  const info = parcours.inf[message];
+  if (!info || !info.lim || !controle || controle.restes.length) return false;
+  const op = piece.ops.find(o => o.id === info.op);
+  return !!op && piece.ops.some(o => o.k === op.k && o.tool !== op.tool);
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'),
+    a = b && b.dataset.a;
+  if (a === 'optimiser') lancerOptimisation();
+  else if (a === 'stopTache') {
+    numeroTache++;
+    travail = null;
+    afficherPage();
+  } else if (a === 'fermerBilan') {
+    bilan = null;
+    afficherPage();
+  } else if (a === 'annulerAuto') {
+    piece.ops = bilan.gammeAvant;
+    bilan = null;
+    toutAfficher();
+  } else if (a === 'appliquerOpti') {
+    // la pièce a pu changer entre-temps : on n'écrase jamais une modification
+    if (bilan.etat === etatPiece()) {
+      piece.ops = bilan.optimisee.ops;
+      piece.vite = bilan.optimisee.vite;
+      bilan = null;
+    } else bilan = { type: 'erreur', piece: piece.id, texte: 'La pièce a changé depuis le calcul. Relance « Optimiser ».' };
+    toutAfficher();
+  } else if (a === 'jai') {
+    const outil = { ...bilan.manques[+b.dataset.v].outil, id: nouvelIdOutil(), t: posteLibre() };
+    outil.d = outil.t;
+    donnees.t.push(outil);
+    sauvegarder();
+    lancerAutomatique();
+  }
+});

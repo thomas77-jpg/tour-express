@@ -1,0 +1,214 @@
+// Tour Express - Gamme automatique et matière restante
+//
+// Le bouton « Automatique » : ajoute les opérations qui manquent, puis regarde s'il reste du brut
+// que la plaquette n'a pas pu atteindre. S'il en reste, essaie les autres outils de la tourelle
+// (outil à gauche, plaquette plus pointue...) et garde celui qui en enlève le plus.
+// Si aucun outil monté ne passe, dit lequel il faudrait.
+//
+// Les fonctions « function* » rendent la main entre deux essais (yield), pour que l'écran
+// ne reste pas figé pendant la recherche.
+
+// Côtés traités : opération d'ébauche, opération de finition, faces du profil concernées.
+const COTES_RESIDUEL = [
+  { ebauche: 'rext', finition: 'fext', cote: 'ext', faces: ['ext', 'face'], nom: 'extérieur' },
+  { ebauche: 'rint', finition: 'fint', cote: 'int', faces: ['int'], nom: 'intérieur' },
+];
+// En dessous de ces surfaces (mm² dans le plan de coupe), on considère qu'il ne reste rien d'utile à enlever.
+const SEUIL_EBAUCHE = 1.5,
+  SEUIL_FINITION = 0.15;
+
+// Outils courants, essayés seulement quand rien ne convient dans la liste de l'utilisateur.
+const OUTILS_CONSEILLES = [
+  { plq: 'DNMG', kr: 93, r: 0.4, sens: 'd' },
+  { plq: 'DNMG', kr: 93, r: 0.4, sens: 'g' },
+  { plq: 'VNMG', kr: 93, r: 0.4, sens: 'd' },
+  { plq: 'VNMG', kr: 93, r: 0.4, sens: 'g' },
+];
+
+// Matière laissée sur le profil : surface en trop (mm²) après la dernière ébauche et à la fin.
+// Plus rapide que controlerProgramme, car sans la grille.
+function mesurerRestes(piece, outils) {
+  const parcours = genererParcours(piece, outils),
+    mesure = { parcours, erreur: parcours.E.length > 0 || !parcours.ops.length, ebauche: {}, finition: {}, zEbauche: {}, zFinition: {} };
+  if (mesure.erreur) return mesure;
+  const programme = ecrireProgramme(piece, parcours, 'haas'),
+    mouvements = mouvementsCentreBec(relireProgramme(programme.L, programme.M, piece, parcours), parcours),
+    peau = surepaisseurs(piece, parcours, mouvements);
+  if (!peau) return mesure;
+  const kinds = parcours.ops.map(o => o.kind);
+  // additionne ce qui dépasse « permis » et note les Z concernés. Les bandes plus courtes que « mini »
+  // sont ignorées : dans un angle ou au bout du profil, le rayon de bec laisse toujours un petit rien.
+  const compter = (rang, faces, permis, mini) => {
+    let surface = 0;
+    const listeZ = [];
+    peau.bandes(rang);
+    for (const bande of peau.groupe(q => faces.includes(q.sd) && q.t > q.bec && q.t > permis(q))) {
+      if (bande.L < mini) continue;
+      for (const q of bande.p) {
+        surface += (q.t - permis(q)) * q.L;
+        listeZ.push(q.c.z);
+      }
+    }
+    return [surface, listeZ];
+  };
+  for (const c of COTES_RESIDUEL) {
+    const jE = kinds.lastIndexOf(c.ebauche);
+    if (jE >= 0) {
+      const suite = mouvements.findIndex(m => m.n > jE),
+        passe = parcours.ops[jE].c.ap || 2;
+      [mesure.ebauche[c.cote], mesure.zEbauche[c.cote]] = compter(suite < 0 ? mouvements.length : suite, [c.cote], q => q.s + passe + 0.3, 0.8);
+    }
+    if (kinds.includes(c.finition))
+      [mesure.finition[c.cote], mesure.zFinition[c.cote]] = compter(mouvements.length, c.faces, q => Math.max(0.06, q.bec, q.pq ? q.pq + 0.06 : 0), 0.15);
+  }
+  return mesure;
+}
+
+// Ajoute à la gamme les opérations que le profil demande et qui n'y sont pas, à leur place habituelle.
+function ajouterManquantes(piece, contour, outils) {
+  const ops = piece.ops.slice();
+  for (const o of gammeAutomatique(piece, contour, outils).filter(o => !ops.some(q => q.k === o.k))) {
+    const k = ops.findIndex(q => ORDRE_OPERATIONS.indexOf(q.k) > ORDRE_OPERATIONS.indexOf(o.k));
+    k < 0 ? ops.push(o) : ops.splice(k, 0, o);
+  }
+  return ops;
+}
+
+const nouvelIdOp = () => 'r' + Math.random().toString(36).slice(2, 9);
+
+// Essaie un outil en reprise, juste après la dernière opération du même type.
+// Renvoie la meilleure gamme obtenue avec cet outil, ou null s'il n'apporte rien.
+function essayerReprise(piece, outils, type, outil, zConcernes, valeur) {
+  const rang = piece.ops.map(o => o.k).lastIndexOf(type),
+    modele = piece.ops[rang],
+    base = { id: nouvelIdOp(), k: type, tool: outil.id, c: { ...(modele.c || {}) } };
+  const avec = ajouts => ({ ...piece, ops: [...piece.ops.slice(0, rang + 1), ...ajouts, ...piece.ops.slice(rang + 1)] });
+  // un premier calcul sur tout le profil donne les zones de matière restante
+  const entier = avec([base]),
+    premiere = mesurerRestes(entier, outils),
+    zones = ((premiere.parcours.resi || {})[base.id] || []).filter(z => zConcernes.some(q => q <= z.a.z + 0.2 && q >= z.b.z - 0.2)),
+    aGauche = estOutilAGauche(outil),
+    groupe = zones.length > 1 ? nouvelIdOp() : undefined;
+  const candidats = [];
+  if (zones.length && zones.length <= 4) {
+    const ajouts = zones.map((z, i) => ({
+      ...base,
+      c: { ...base.c },
+      id: i ? nouvelIdOp() : base.id,
+      ...(groupe ? { u: groupe } : {}),
+      pa: aGauche ? z.kb : z.ka,
+      pb: aGauche ? z.ka : z.kb,
+    }));
+    const p = avec(ajouts);
+    candidats.push([p, mesurerRestes(p, outils)]);
+  }
+  candidats.push([entier, premiere]);
+  let meilleur = null;
+  for (const [p, m] of candidats) {
+    if (m.erreur) continue;
+    const v = valeur(m);
+    // tout le profil seulement s'il fait nettement mieux que les zones : il refait des passes à vide
+    if (!meilleur || v < meilleur.v - Math.max(0.3, meilleur.v * 0.3)) meilleur = { piece: p, mesure: m, v };
+  }
+  return meilleur;
+}
+
+// Bouton « Automatique ». Rend { ops, ajouts, reprises, manques } :
+// - ajouts : noms des opérations ajoutées ; reprises : outils ajoutés pour la matière restante ;
+// - manques : [{ nom, raison, outil (à créer), id (outil existant à monter) }].
+function* gammeComplete(piece0, outils) {
+  const contour = construireContour(piece0),
+    montes = outils.filter(t => !t.nm),
+    bilan = { ops: piece0.ops, ajouts: [], reprises: [], manques: [] };
+  if (contour.E.length || !contour.turn.length) return bilan;
+  const parPreference = [...montes, ...outils.filter(t => t.nm)];
+  let piece = { ...piece0, ops: ajouterManquantes(piece0, contour, parPreference) };
+  bilan.ops = piece.ops;
+  bilan.ajouts = piece.ops.filter(o => !piece0.ops.includes(o)).map(o => OPERATIONS[o.k][0]);
+  for (const o of piece.ops) {
+    const t = outils.find(q => q.id === o.tool);
+    if (!t || !outilCompatible(o, t)) bilan.manques.push({ nom: nomOutilDemande(o.k), raison: 'pour : ' + OPERATIONS[o.k][0].toLowerCase() });
+    else if (t.nm && !bilan.manques.some(m => m.id === t.id)) bilan.manques.push({ id: t.id, nom: t.nom, raison: 'pour : ' + OPERATIONS[o.k][0].toLowerCase() });
+  }
+  yield 'Mesure du brut restant…';
+  let mesure = mesurerRestes(piece, outils);
+  if (mesure.erreur) return bilan;
+
+  const dejaConseille = new Set();
+  for (const c of COTES_RESIDUEL)
+    for (const [type, seuil, cle] of [[c.ebauche, SEUIL_EBAUCHE, 'ebauche'], [c.finition, SEUIL_FINITION, 'finition']]) {
+      const valeur = m => m[cle][c.cote] || 0,
+        zones = m => m[cle === 'ebauche' ? 'zEbauche' : 'zFinition'][c.cote] || [];
+      if (!piece.ops.some(o => o.k === type)) continue;
+      // au plus deux outils de reprise par type d'opération
+      for (let tour = 0; tour < 2 && valeur(mesure) > seuil; tour++) {
+        const pris = new Set(piece.ops.filter(o => o.k === type).map(o => o.tool)),
+          essais = montes.filter(t => !pris.has(t.id) && outilCompatible({ k: type }, t) && (cle === 'ebauche' || t.r < 0.8));
+        const reussis = [];
+        for (const t of essais) {
+          yield OPERATIONS[type][0] + ' : essai de T' + t.t + ' ' + t.nom + '…';
+          const r = essayerReprise(piece, outils, type, t, zones(mesure), valeur);
+          if (r && r.v < valeur(mesure) * 0.7) reussis.push({ ...r, outil: t });
+        }
+        reussis.sort((a, b) => a.v - b.v);
+        let garde = null;
+        for (const r of reussis) {
+          yield 'Contrôle de T' + r.outil.t + ' ' + r.outil.nom + '…';
+          if (!calculerProgramme(r.piece, outils, 'haas').erreurs.length) {
+            garde = r;
+            break;
+          }
+        }
+        if (!garde) break;
+        piece = garde.piece;
+        mesure = garde.mesure;
+        bilan.reprises.push({ outil: garde.outil, type });
+      }
+      if (valeur(mesure) <= seuil) continue;
+
+      // il en reste : quel outil ferait mieux ? d'abord les outils non montés, puis les outils courants
+      const pris = new Set(piece.ops.filter(o => o.k === type).map(o => o.tool)),
+        idLibre = 1e6,
+        pistes = [
+          ...outils.filter(t => t.nm && !pris.has(t.id) && outilCompatible({ k: type }, t)),
+          ...OUTILS_CONSEILLES.map((q, i) => ({ id: idLibre + i, k: 'tour', cote: c.cote, nom: nomPlaquette(q, c.nom), t: 90 + i, d: 90 + i, m: 3, marge: 2, ...q, conseil: true })),
+        ];
+      let mieux = null;
+      for (const t of pistes) {
+        // un outil de la liste qui suffit passe avant un outil à acheter
+        if (t.conseil && mieux && (!mieux.outil.conseil || mieux.v <= seuil)) break;
+        yield 'Recherche de l\'outil qui passerait : ' + t.nom + '…';
+        const r = essayerReprise(piece, [...outils, t], type, t, zones(mesure), valeur);
+        if (r && r.v < valeur(mesure) * 0.5 && (!mieux || r.v < mieux.v * 0.7)) mieux = { ...r, outil: t };
+      }
+      const raison = 'pour le brut restant en ' + (cle === 'ebauche' ? 'ébauche' : 'finition') + ', vers ' + etendueZ(zones(mesure));
+      if (!mieux) {
+        // la finition répéterait le même message que l'ébauche
+        if (!dejaConseille.has(c.cote)) bilan.manques.push({ nom: 'Aucune plaquette ne passe', raison: raison + ' : fais cette zone en gorge', aucun: true });
+      } else {
+        const cleConseil = mieux.outil.conseil ? mieux.outil.nom : mieux.outil.id,
+          connu = bilan.manques.find(m => m.cle === cleConseil);
+        if (connu) connu.raison = connu.raison.replace('en ébauche', 'en ébauche et en finition');
+        else {
+          const { conseil, ...outil } = mieux.outil;
+          bilan.manques.push({ cle: cleConseil, nom: outil.nom, raison, ...(conseil ? { outil } : { id: outil.id }) });
+        }
+      }
+      dejaConseille.add(c.cote);
+    }
+  bilan.ops = piece.ops;
+  return bilan;
+}
+
+const nomPlaquette = (q, cote) => 'Outil ' + cote + (q.sens === 'g' ? ' à gauche ' : ' à droite ') + q.plq + ' R' + formatNombre(q.r);
+const etendueZ = L => {
+  const a = Math.max(...L),
+    b = Math.min(...L),
+    z = v => 'Z' + formatNombre(Math.round(v * 10) / 10);
+  return a - b < 0.5 ? z(a) : z(a) + ' à ' + z(b);
+};
+const nomOutilDemande = k => {
+  const [, genre, cote] = OPERATIONS[k],
+    noms = { tour: 'Outil de tournage', foret: 'Foret', gorge: 'Outil à gorge', filet: 'Outil à fileter', degag: 'Outil à dégagement 45°' };
+  return noms[genre] + ({ ext: ' extérieur', int: ' intérieur', face: ' de face' }[cote] || '');
+};

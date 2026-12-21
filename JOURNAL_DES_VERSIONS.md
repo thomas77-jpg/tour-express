@@ -1,0 +1,53 @@
+# Journal des versions
+
+## 1.25.0 (21/12/2026) : Optimiser
+- Bouton « Optimiser » : temps avant / après, détail des gains, puis « Appliquer » ou « Laisser comme avant ».
+- Sur les 13 pièces de test calculables : 6,5 % de temps en moins au total, de 0 à 17 % selon la pièce.
+- Trajectoires identiques, vérifiées point par point ; distance à la matière revérifiée sur une grille plus fine ; 4 commandes testées.
+- Case « Rouler plus vite à vide » pour l'enlever à tout moment.
+
+## 1.24.0 (21/12/2026) : brut restant dans Automatique
+- « Automatique » reprend le brut restant avec un autre outil de la tourelle (outil à gauche compris), en ébauche et en finition.
+- Si aucun outil ne passe : « Il manque : ... », avec un bouton pour le monter ou l'ajouter.
+- Bouton « Annuler » après Automatique. L'écran ne se fige plus pendant la recherche.
+- L'alerte « plaquette limitée » disparaît quand un autre outil a repris toute la zone.
+
+(1.24.0 et 1.25.0 livrées ensemble.)
+
+## 1.23.0 (21/12/2026) : nouvelle interface et appli installable
+
+**Moteur :** aucun changement de calcul, le code G reste identique à la V22 (banc de 20 pièces, plus les 2 pièces d'exemple comparées dans l'appli pour les 4 commandes).
+
+**Nouveau :**
+- interface claire d'après les maquettes de l'utilisateur, logo, icônes, barre d'onglets ; paysage, tablette et PC pris en charge ;
+- Brut, Outils, liste des usinages et Code en plein écran ;
+- Brut : schéma à l'échelle avec la pièce dedans, Plein / Creux, longueur de barre facultative avec contrôle ;
+- Profil : pièce entière, cotes automatiques (bouton pour les cacher), touches avec icônes, bouton Rétablir ;
+- Outils : dessin de la plaquette avec sa vraie forme et son orientation, fiche par outil ;
+- Usinage : cartes avec ce que fait l'opération, outil, temps et état ; bouton « Automatique » en haut ;
+- Simulation : lecteur avec temps écoulé / temps total, début, fin ;
+- Code : lignes numérotées ; menu ⋮ : nouvelle, copier, exporter, importer, supprimer, version ;
+- appli installable, hors ligne, avec mise à jour proposée.
+
+**Corrigé :**
+- Annuler pouvait remettre le profil d'une autre pièce après un import ou une suppression ;
+- 111 commentaires du moteur étaient au bout de la ligne précédente dans la 1.22.1 : remis au bon endroit.
+
+**Interface lisible :** découpée en 9 fichiers, vrais noms, commentaires.
+
+**Pas encore fait :** bouton « Optimiser », matière résiduelle dans « Automatique », outil manquant signalé.
+
+## 1.22.1 (21/12/2026) : clone lisible de la V22
+
+**Ce qui ne change pas :** le fonctionnement. Le banc de test compare la V22 et Tour Express sur 20 pièces : profils, parcours, programmes Haas, Fanuc, Siemens et ISO, simulation. Tout est identique au caractère près. Dans Chrome, les écrans de code G des pièces d'exemple sont aussi identiques.
+
+**Ce qui change :**
+- le moteur, qui tenait sur 845 lignes compactées, est découpé en 12 fichiers mis en forme et commentés en français ;
+- 96 noms globaux et 544 variables ont de vrais noms (`genererParcours`, `rayonBec`, `zFaceActuelle`…) ;
+- 25 morceaux de code mort ou trompeur sont enlevés ou simplifiés, sans effet sur les résultats : variables jamais utilisées, une condition toujours vraie, une boucle « densifie » qui ne faisait que recopier, deux branches identiques, `'gextgintgface'.includes(k)` remplacé par une vraie liste, et un calcul de rayon de retrait réécrit simplement ;
+- la sauvegarde s'appelle `tour-express` et ne touche jamais celle de la V22 ;
+- plus de reprise automatique des pièces d'une ancienne version de la V22 (départ à neuf) ;
+- titre « Tour Express », fichier d'export `tour_express_sauvegarde.json` ;
+- nouveau : le banc de test (`tests/`).
+
+**Pas encore fait :** l'interface (`src/interface/interface.js`) est seulement mise en forme. Ses noms et commentaires viendront au lot 3, avec l'affichage de la version.
