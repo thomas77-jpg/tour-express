@@ -74,6 +74,35 @@ function ajouterManquantes(piece, contour, outils) {
   return ops;
 }
 
+// Largeurs de plaquettes à gorge courantes, de la plus large à la plus étroite.
+const LARGEURS_GORGE = [3, 2.5, 2, 1.5, 1];
+
+// Outil à gorge trop large pour la gorge la plus étroite (M10 et moins avec une gorge DIN 76, par exemple) :
+// prend le plus large qui passe dans la liste. S'il n'y en a pas, l'ajoute à « manques » avec sa largeur.
+function ajusterOutilsGorge(ops, contour, outils, manques) {
+  return ops.map(o => {
+    if (!GORGES[o.k] || o.pa || o.pb) return o;
+    const angle = c => (c ? c.v : 0),
+      maxi = Math.min(...contour.G.filter(g => g.sd === GORGES[o.k]).map(g => g.w - angle(g.c[1]) - angle(g.c[2]))),
+      passe = t => t.w <= maxi + 1e-6,
+      actuel = outils.find(t => t.id === o.tool);
+    if (!(maxi < 1e6) || !actuel || passe(actuel)) return o;
+    const mieux = outils
+      .filter(t => outilCompatible(o, t) && passe(t) && !penteTronc(t))
+      .sort((a, b) => !!a.nm - !!b.nm || b.w - a.w)[0];
+    if (mieux) return { ...o, tool: mieux.id };
+    const w = LARGEURS_GORGE.find(l => l <= maxi + 1e-6),
+      cote = GORGES[o.k],
+      nom = w ? 'Gorge ' + { ext: 'ext.', int: 'int.', face: 'de face' }[cote] + ' ' + formatNombre(w) + ' mm' : nomOutilDemande(o.k);
+    manques.push({
+      nom,
+      raison: 'pour : ' + OPERATIONS[o.k][0].toLowerCase() + ' (' + formatNombre(Math.round(maxi * 100) / 100) + ' mm maxi)',
+      ...(w ? { outil: { k: 'gorge', cote, nom, m: actuel.m || 3, w } } : {}),
+    });
+    return o;
+  });
+}
+
 const nouvelIdOp = () => 'r' + Math.random().toString(36).slice(2, 9);
 
 // Essaie un outil en reprise, juste après la dernière opération du même type.
@@ -152,6 +181,7 @@ function* gammeComplete(pieceRecue, outils) {
   if (contour.E.length || !contour.turn.length) return bilan;
   const parPreference = [...montes, ...outils.filter(t => t.nm)];
   let piece = { ...piece0, ops: ajouterManquantes(piece0, contour, parPreference) };
+  piece.ops = ajusterOutilsGorge(piece.ops, contour, parPreference, bilan.manques);
   bilan.ops = piece.ops;
   bilan.ajouts = piece.ops
     .filter(o => !piece0.ops.includes(o) || (sansOutil.includes(o) && outils.some(t => t.id === o.tool)))

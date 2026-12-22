@@ -128,7 +128,8 @@ function genererParcours(piece, outils) {
     let mi = 1e9,
       mz = 0;
     for (const [k, x] of A) {
-      if (k >= -1) continue;
+      // sur les deux faces de la pièce, le profil rejoint forcément le trou : rien à mesurer là
+      if (k >= -1 || k <= Math.round(zFinExt * 5) + 1) continue;
       const i = Math.max(B.get(k) ?? 0, (piece.brut.d0 || 0) / 2);
       if (i > 0 && x - i < mi) {
         mi = x - i;
@@ -2450,8 +2451,8 @@ function genererParcours(piece, outils) {
               '). Les premiers filets peuvent être faux.',
           );
         const za = filet.hi + ap_,
-          zb = filet.lo - lib,
           prof = interieur ? profilInt : profilExt;
+        let zb = filet.lo - lib;
         const root = interieur ? filet.x + filet.h : filet.x - filet.h,
           clr = interieur ? filet.x - 1 : filet.x + 1;
         if (interieur && clr < 0.5) {
@@ -2465,12 +2466,18 @@ function genererParcours(piece, outils) {
           });
           continue;
         }
-        if (
+        // la plaquette dépasse de 1,25 mm après sa pointe : a-t-elle la place ?
+        const tape = z =>
           (interieur
-            ? zb - 1.25 < zDebutInt - 1e-6 && rayonTrouA(zDebutInt - 1.2) < clr
-            : zb - 1.25 < zFinExtTronc - 1e-6 && rayonBrut > clr) ||
-          densifier(prof).some(p => p.z >= zb - 1.25 && p.z < zb - 0.02 && signe * (p.x - clr) > 0.01)
-        ) {
+            ? z - 1.25 < zDebutInt - 1e-6 && rayonTrouA(zDebutInt - 1.2) < clr
+            : z - 1.25 < zFinExtTronc - 1e-6 && rayonBrut > clr) ||
+          densifier(prof).some(p => p.z >= z - 1.25 && p.z < z - 0.02 && signe * (p.x - clr) > 0.01);
+        // petite gorge (M6 et moins) : sortir à la moitié ferait taper d'un cheveu, on sort un peu plus tôt
+        if (!mr && g && tape(zb)) {
+          const court = Math.floor((g.w - 1.26) * 100) / 100;
+          if (court >= 0.6 * filet.p && !tape(filet.lo - court)) zb = filet.lo - court;
+        }
+        if (tape(zb)) {
           erreurs.push({
             i: filet.i,
             m:

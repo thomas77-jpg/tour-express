@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.31.1 (22/12/2026) : vérification complète
+- Corrigé : une pièce percée sans tronçonnage, dessinée jusqu'au trou côté mandrin, était refusée (« il n'y a plus de paroi »). Le contrôle prenait la face arrière pour une paroi.
+- Corrigé : avec la gorge DIN 76 d'un petit filetage (M10 et moins), l'outil à gorge de 3 mm est trop large et « Automatique » ne proposait rien. Il prend maintenant un outil plus étroit de la liste, ou dit lequel il manque avec un bouton pour l'ajouter.
+- Corrigé : dans la gorge DIN 76 d'un M6 ou plus petit, l'outil à fileter était refusé pour quelques centièmes. Il sort maintenant un peu plus tôt. « Rallonge » écrite à la main : rien ne change.
+
 ## 1.31.0 (22/12/2026) : écrans plus clairs
 Le code G ne change pas : même calcul, mêmes programmes.
 - Guide de démarrage : quatre écrans à la première ouverture. Le bouton « ? » en haut le rouvre.
