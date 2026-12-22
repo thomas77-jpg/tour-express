@@ -41,6 +41,7 @@ const FICHIERS = [
   'src/interface/11_fiche.js',
   'src/interface/12_guide.js',
   'src/interface/interface.js',
+  'src/interface/13_lien.js',
   'src/hors_ligne.js',
   'icones/logo.svg',
   'icones/logo-complet.svg',

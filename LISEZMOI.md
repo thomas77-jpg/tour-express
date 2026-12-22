@@ -69,6 +69,7 @@ src/interface/              les écrans, dans l'ordre de chargement :
   10_accueil.js               accueil, bibliothèque de pièces, partage, paramètres
   11_fiche.js                 fiche de réglage, dessin des porte-outils, liste des écrans
   12_guide.js                 guide de démarrage, écran gardé allumé
+  13_lien.js                  pièce reçue de Plan Express par un lien, contrôlée champ par champ
   interface.js                démarrage, gestes et boutons (chargé en dernier)
 anciennes_versions/         la version d'avant, pour pouvoir revenir en arrière
 tests/                      banc de test (voir plus bas)

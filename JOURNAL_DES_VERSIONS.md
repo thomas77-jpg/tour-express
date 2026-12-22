@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.36.0 (22/12/2026) : pièces envoyées par Plan Express
+Le code G ne change pas : même calcul, mêmes programmes.
+- Plan Express, l'appli qui lit un plan en photo, peut ouvrir Tour Express avec la pièce dedans : nom, profil et matière. Elle s'ajoute à la bibliothèque et s'ouvre sur Brut, à remplir comme d'habitude.
+- La pièce voyage dans l'adresse, après le « # ». Cette partie reste dans le téléphone. Chaque valeur reçue est contrôlée.
+
 ## 1.35.0 (22/12/2026) : chute de la pièce, foret, point de dégagement, numéros
 - Tronçonnage : la vitesse programmée ne change pas pendant la coupe. Sur les 3 derniers millimètres avant que la pièce se détache, la broche passe à 650 tr/min (G97) et l'avance baisse à 60 %. Elle reste lente jusqu'à la fin. Réglable sur l'opération ; 0 = ne pas ralentir. Sur un gros Ø déjà plus lent, rien ne change. Écart voulu avec la V22.
 - « Automatique » : si le Ø mini de la barre d'alésage est rempli, l'appli prend un foret assez gros, ou dit lequel il manque. S'il n'est pas rempli, elle le demande.
