@@ -179,6 +179,17 @@ const htmlErreursElement = i =>
     .map(q => `<p style="color:var(--bad);margin:8px 0 0;font-weight:600">${echapper(q.m)}</p>`)
     .join('');
 
+// Sous un filetage extérieur : bouton qui pose la gorge de dégagement normée au bout du filet.
+function htmlGorgeDin76(i) {
+  const filet = contour.T.find(t => t.i === i),
+    cote = filet && filet.sd !== 'int' && coteGorgeDin76(2 * filet.x, filet.p / filet.nt);
+  if (!cote) return '';
+  const g = gorgeAuBoutDuFilet(contour, filet),
+    posee = g && Math.abs(2 * (filet.x - g.d) - cote.fond) < 0.01 && Math.abs(g.w - cote.w) < 0.01;
+  return `<h3>Gorge au bout du filetage</h3><p class="hint">DIN 76, forme A, pour M${nombreTexte(cote.nominal)} × ${nombreTexte(cote.pas)} : Ø du fond ${nombreTexte(cote.fond)}, fond large de ${nombreTexte(cote.w)}, entrée à 45°, rayon ${nombreTexte(cote.r)}.</p>
+${posee ? '<p class="cal">Gorge posée.</p>' : `<button data-a="din76">${g ? 'Remplacer par la gorge DIN 76' : 'Ajouter la gorge DIN 76'}</button>`}`;
+}
+
 // Carte de saisie de l'élément choisi.
 function htmlElement() {
   const i = elementChoisi - 1;
@@ -225,7 +236,7 @@ function htmlElement() {
     h = `<div class="g">${champListe(k + '.sur', 'Sur la flèche', [
       ['next', "d'après"],
       ['last', "d'avant"],
-    ])}${champNombre(k + '.p', 'Pas')}${champNombre(k + '.l', 'Longueur filetée', 'mm', 'toute la flèche')}</div><details data-d="t" ${e.nt > 1 || e.h > 0 ? 'open' : ''}><summary>Plus d'options</summary><div class="g">${champNombre(k + '.nt', "Nombre d'entrées", '', '1')}${champNombre(k + '.h', 'Profondeur au rayon', 'mm', 'calculée')}</div><p class="hint" style="margin:10px 0 0">1 entrée = filetage normal. Avec 2 ou 3 entrées, mets dans « Pas » l'avance par tour.</p></details>`;
+    ])}${champNombre(k + '.p', 'Pas')}${champNombre(k + '.l', 'Longueur filetée', 'mm', 'toute la flèche')}</div><details data-d="t" ${e.nt > 1 || e.h > 0 ? 'open' : ''}><summary>Plus d'options</summary><div class="g">${champNombre(k + '.nt', "Nombre d'entrées", '', '1')}${champNombre(k + '.h', 'Profondeur au rayon', 'mm', 'calculée')}</div><p class="hint" style="margin:10px 0 0">1 entrée = filetage normal. Avec 2 ou 3 entrées, mets dans « Pas » l'avance par tour.</p></details>` + htmlGorgeDin76(i);
   else if (e.t === 'G') {
     const g = contour.GV.find(q => q.i === i),
       v = e['k' + angleGorge] || '-';

@@ -110,6 +110,33 @@ function essayerReprise(piece, outils, type, outil, zConcernes, valeur) {
     // tout le profil seulement s'il fait nettement mieux que les zones : il refait des passes à vide
     if (!meilleur || v < meilleur.v - Math.max(0.3, meilleur.v * 0.3)) meilleur = { piece: p, mesure: m, v };
   }
+  return meilleur && type[0] === 'f' ? elargirReprise(meilleur, outils, base.id, outil, valeur) : meilleur;
+}
+
+// Finition en reprise : s'il reste un petit rien juste après la zone (le chanfrein ou le rayon du bord,
+// que l'autre outil n'a pas pu finir), prolonge la zone pour le finir.
+function elargirReprise(essai, outils, id, outil, valeur) {
+  if (essai.v < 0.005) return essai;
+  const rang = essai.piece.ops.findIndex(o => o.id === id),
+    o = essai.piece.ops[rang];
+  if (!o || !o.pa) return essai;
+  const zones = (essai.mesure.parcours.resi || {})[id],
+    points = sommets(essai.piece, construireContour(essai.piece), o, outil, zones),
+    trouve = cle => points.findIndex(p => p.k === cle);
+  let meilleur = essai;
+  for (const [bout, pasListe] of [['pb', trouve(o.pb) < trouve(o.pa) ? -1 : 1], ['pa', trouve(o.pb) < trouve(o.pa) ? 1 : -1]]) {
+    const n = trouve(o[bout]);
+    let trajet = 0;
+    // la zone peut s'arrêter au milieu d'une face : on avance de trois points au plus
+    for (let e = 1; n >= 0 && e <= 3 && meilleur.v >= 0.005; e++) {
+      const a = points[n + pasListe * (e - 1)],
+        b = points[n + pasListe * e];
+      if (!b || (trajet += Math.hypot(a.x - b.x, a.z - b.z)) > 15) break;
+      const piece = { ...meilleur.piece, ops: meilleur.piece.ops.map(q => (q.id === id ? { ...q, [bout]: b.k } : q)) },
+        mesure = mesurerRestes(piece, outils);
+      if (!mesure.erreur && valeur(mesure) < meilleur.v * 0.5) meilleur = { piece, mesure, v: valeur(mesure) };
+    }
+  }
   return meilleur;
 }
 

@@ -402,6 +402,17 @@ document.addEventListener('click', e => {
     toutAfficher();
     const f = document.querySelector(`[data-n="el.${elementChoisi - 1}.v${angleGorge}"]`);
     if (f) f.focus();
+  } else if (a === 'din76') {
+    const i = elementChoisi - 1,
+      id = piece.el[i].id,
+      r = poserGorgeDin76(piece, contour, i);
+    if (r.m) annoncer(r.m, 1);
+    else {
+      memoriser();
+      piece.el = r.el.map(e => (e.id ? e : { ...e, id: nouvelIdElement() }));
+      elementChoisi = piece.el.findIndex(e => e.id === id) + 1;
+      toutAfficher();
+    }
   } else if (a === 'kpaire') {
     memoriser();
     const g = piece.el[elementChoisi - 1],

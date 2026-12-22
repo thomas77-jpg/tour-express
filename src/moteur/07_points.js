@@ -333,3 +333,82 @@ const filetageParDefaut = (contour, filet) => {
   const gorge = gorgeAuBoutDuFilet(contour, filet);
   return { app: Math.max(3, 2 * filet.p), ral: gorge ? gorge.w / 2 : 0 };
 };
+
+// ---------- gorge de dégagement normée au bout d'un filetage extérieur (DIN 76-1, forme A)
+//
+// pas : [ce qu'on enlève au Ø nominal pour le Ø du fond, g1 = fond droit mini, g2 = largeur totale maxi, rayon]
+const GORGES_DIN76 = {
+  0.5: [0.8, 1.1, 1.8, 0.3],
+  0.6: [1, 1.2, 2.1, 0.3],
+  0.7: [1.1, 1.5, 2.5, 0.4],
+  0.75: [1.2, 1.6, 2.6, 0.4],
+  0.8: [1.3, 1.7, 2.8, 0.4],
+  1: [1.6, 2.1, 3.5, 0.5],
+  1.25: [2, 2.7, 4.4, 0.6],
+  1.5: [2.3, 3.2, 5.3, 0.8],
+  1.75: [2.6, 3.9, 6.1, 0.9],
+  2: [3, 4.5, 7, 1],
+  2.5: [3.6, 5.6, 8.8, 1.3],
+  3: [4.4, 6.7, 10.5, 1.5],
+  3.5: [5, 7.7, 12.3, 1.8],
+  4: [5.7, 9, 14, 2],
+  4.5: [6.4, 10.5, 15.8, 2.3],
+  5: [7, 11.5, 17.5, 2.5],
+  5.5: [7.7, 12.5, 19.3, 2.8],
+  6: [8.3, 14, 21, 3],
+};
+
+// Cotes de la gorge pour un filetage tourné au Ø donné. Le Ø tourné est souvent un peu sous le nominal
+// (11,85 pour M12) : on prend le nominal juste au-dessus. Rend null si le pas n'est pas dans le tableau.
+function coteGorgeDin76(diametre, pas) {
+  const q = GORGES_DIN76[pas];
+  if (!q) return null;
+  const nominal = diametre < 5 ? Math.ceil(diametre * 2 - 0.1) / 2 : Math.ceil(diametre - 0.05),
+    fond = Math.round((nominal - q[0]) * 100) / 100,
+    prof = (diametre - fond) / 2;
+  if (!(fond > 0) || !(prof > 0)) return null;
+  // la pente côté filet est un chanfrein à 45° sur toute la profondeur ; le fond droit est pris
+  // au milieu de ce que la norme permet, pour garder de la marge des deux côtés
+  const droit = Math.max(q[1], Math.round(((q[1] + q[2] - prof) / 2) * 10) / 10);
+  return { nominal, pas, fond, prof: Math.round(prof * 1e4) / 1e4, w: droit, r: Math.min(q[3], Math.floor(prof * 100) / 100) };
+}
+
+// Pose cette gorge au bout (côté mandrin) de la flèche du filetage n° i, et arrête le filetage au bord.
+// Rend { el, cote } : la nouvelle liste d'éléments, ou { m } : pourquoi ce n'est pas possible.
+function poserGorgeDin76(piece, contour, i) {
+  const T = piece.el[i],
+    filet = contour.T.find(t => t.i === i),
+    sens = T.sur === 'last' ? -1 : 1;
+  if (!filet) return { m: 'Remplis d\'abord le pas et le profil du filetage.' };
+  if (filet.sd === 'int') return { m: 'La gorge normée est seulement prévue pour un filetage extérieur.' };
+  let k = i + sens;
+  while (piece.el[k] && !estGeometrique(piece.el[k])) k += sens;
+  const fleche = contour.raw.find(s => s.i === k),
+    cote = coteGorgeDin76(2 * filet.x, filet.p / filet.nt);
+  if (!cote) return { m: 'Pas de gorge DIN 76 pour un pas de ' + formatNombre(filet.p / filet.nt) + ' mm.' };
+  if (!fleche) return { m: 'Flèche du filetage introuvable.' };
+  const L = Math.abs(fleche.p1.z - fleche.p0.z),
+    reste = Math.round((L - cote.w) * 1e4) / 1e4,
+    versMandrin = fleche.p1.z < fleche.p0.z,
+    zBout = Math.min(fleche.p0.z, fleche.p1.z);
+  if (reste - cote.prof < filet.p) return { m: 'La flèche est trop courte pour le filetage et sa gorge.' };
+  // une gorge déjà posée au même bout est remplacée
+  const vieilles = contour.GV.filter(g => contour.raw[g.k] === fleche && Math.abs(Math.min(g.o.z, g.o.z + g.t.z * g.w) - zBout) < 0.6).map(g => g.i),
+    ancienne = vieilles.length ? piece.el[vieilles[0]] : {},
+    pente = { k: 'C', v: cote.prof },
+    rayon = { k: 'R', v: cote.r },
+    [c1, c2, c3, c4] = versMandrin ? [pente, null, rayon, null] : [null, rayon, null, pente],
+    gorge = { t: 'G', ...(ancienne.id ? { id: ancienne.id } : {}), sur: versMandrin ? 'last' : 'next', w: cote.w, df: cote.fond };
+  [c1, c2, c3, c4].forEach((c, n) => {
+    gorge['k' + (n + 1)] = c ? c.k : '-';
+    if (c) gorge['v' + (n + 1)] = c.v;
+  });
+  const filetage = { ...T, sur: versMandrin ? 'next' : 'last', l: reste },
+    el = [];
+  piece.el.forEach((e, n) => {
+    if (n === i || vieilles.includes(n)) return;
+    if (n !== k) return el.push(e);
+    el.push(...(versMandrin ? [filetage, e, gorge] : [gorge, e, filetage]));
+  });
+  return { el, cote };
+}

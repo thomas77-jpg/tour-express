@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 1.29.0 (22/12/2026) : gorge de filetage normée
+- Profil > Filetage : bouton « Ajouter la gorge DIN 76 » (forme A, filetages extérieurs, pas de 0,5 à 6). Le Ø du fond, la largeur et le rayon viennent du tableau de la norme selon le pas, et le filetage s'arrête au bord de la gorge.
+- « Automatique » finit aussi le chanfrein ou le rayon au bord d'une zone reprise par un autre outil (exemple : derrière un épaulement, avec un outil à gauche).
+
 ## 1.28.0 (22/12/2026) : bout de pièce et logo
 - Corrigé : sur une rondelle ou une bague avec un chanfrein (ou un rayon) côté mandrin, la finition entamait la pièce. Le Ø est maintenant tourné droit, et le chanfrein arrière est fait par l'outil à tronçonner : saignée, dégagement, chanfrein avec le coin droit, puis coupe.
 - Sans tronçonnage, l'appli prévient que ce chanfrein n'est pas usiné.
