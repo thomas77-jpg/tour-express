@@ -69,6 +69,8 @@ const htmlTravail = () =>
 // Carte de résultat, au-dessus de la liste des usinages.
 function htmlBilan() {
   if (!bilan || bilan.piece !== piece.id) return '';
+  // la pièce a changé depuis « Optimiser » : ce résultat ne veut plus rien dire
+  if (bilan.type === 'opti' && bilan.etat !== etatPiece()) return '';
   if (bilan.type === 'erreur') return `<div class="el avert">${echapper(bilan.texte)}</div>`;
   return bilan.type === 'auto' ? htmlBilanAuto() : htmlBilanOpti();
 }

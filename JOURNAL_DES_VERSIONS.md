@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 1.27.1 (22/12/2026)
+- Corrigé : le résultat d'« Optimiser » restait affiché après une modification de la pièce (il ne pouvait déjà pas être appliqué).
+
 ## 1.27.0 (22/12/2026) : fiche de réglage
 - Outils > Fiche : poste, correcteur, sens de broche, dessin du porte-outil, plaquette, position de bec, opérations. Pour la pièce ou pour toute la tourelle. S'imprime ou s'enregistre en PDF.
 - Deux champs facultatifs par outil : références du porte-outil et de la plaquette.

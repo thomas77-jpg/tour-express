@@ -4,7 +4,7 @@ Programmation conversationnelle de tournage, façon FAPT : on dessine le profil 
 
 Tour Express est un clone de **Conversationnel tour V22**, avec l'accord de son auteur. L'appli d'origine n'est jamais modifiée : une copie exacte est rangée dans `reference/` pour comparaison.
 
-**Version actuelle : 1.27.0** (le numéro se change à un seul endroit : `src/version.js`)
+**Version actuelle : 1.27.1** (le numéro se change à un seul endroit : `src/version.js`)
 
 ## Ouvrir l'appli
 Double-clic sur `index.html` : elle s'ouvre dans le navigateur, sans réseau. Sa sauvegarde (`tour-express`) est séparée de celle de la V22.
