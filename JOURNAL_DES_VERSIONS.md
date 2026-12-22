@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 1.30.1 (22/12/2026) : icône de l'appli
+- L'icône de l'écran d'accueil est maintenant le logo en couleurs sur fond clair. La précédente ressemblait trop à l'ancienne. Les fichiers ont changé de nom pour que le téléphone la remplace.
+
 ## 1.30.0 (22/12/2026) : coupe inclinée au tronçonnage, pièces percées
 - Outils > Gorge, tronçonnage : « Angle de coupe » et « Pointe la plus longue » (côté pièce ou côté barre). Le dessin, la simulation, le chanfrein arrière et les contrôles en tiennent compte. Vide ou 0 : coupe droite, comme avant.
 - Profil parti de la face d'une pièce percée (X5 Z0, monter, reculer, descendre, revenir) : l'appli propose de compter le trou et remet le profil dans l'ordre.

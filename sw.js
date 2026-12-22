@@ -41,10 +41,10 @@ const FICHIERS = [
   'src/hors_ligne.js',
   'icones/logo.svg',
   'icones/logo-complet.svg',
-  'icones/icone-180.png',
-  'icones/icone-192.png',
-  'icones/icone-512.png',
-  'icones/icone-masque-512.png',
+  'icones/tour-express-180.png',
+  'icones/tour-express-192.png',
+  'icones/tour-express-512.png',
+  'icones/tour-express-masque-512.png',
 ];
 
 // Installation : tout ou rien. S'il manque un fichier, l'ancienne version reste en place.
