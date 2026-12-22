@@ -144,7 +144,7 @@ const texteArrivee = i => {
 
 const htmlZProvisoire = i =>
   contour.prov && contour.prov.has(i)
-    ? `<p style="color:var(--warn);font-weight:600;margin:10px 0 6px">Z provisoire : ${texteZ(contour.prov.get(i))}</p><button class="pri" data-a="garder" style="width:100%">Garder ${texteZ(contour.prov.get(i))}</button>`
+    ? `<p style="color:var(--warn);font-weight:600;margin:10px 0 6px">Z provisoire : ${texteZ(contour.prov.get(i))}</p><button data-a="garder" style="width:100%">Garder ${texteZ(contour.prov.get(i))}</button>`
     : '';
 
 // case grisee : ce que l'autre case donne

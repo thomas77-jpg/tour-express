@@ -63,7 +63,7 @@ function genererParcours(piece, outils) {
   if (!segsExt.length && !segsInt.length) erreur('Continue le profil avec une flèche ← ou →');
   if (erreurs.length) return finir();
   const zFinExt = segsExt.length ? segsExt[segsExt.length - 1].p1.z : 0,
-    zDebutInt = segsInt.length ? segsInt[0].p0.z : 0,
+    zDebutIntPiece = segsInt.length ? segsInt[0].p0.z : 0,
     opTronc = (piece.ops || []).find(o => o.k === 'tronc'),
     outilDeId = t => outils.find(q => q.id === t);
   const largeurTronc = opTronc && outilDeId(opTronc.tool) ? outilDeId(opTronc.tool).w || 0 : 0;
@@ -79,6 +79,14 @@ function genererParcours(piece, outils) {
           : reporte
             ? 4
             : 0;
+  // Trou débouchant et pièce tronçonnée : on alèse aussi plus loin que la saignée. Sans ça, la barre est
+  // encore pleine à cet endroit et l'outil à tronçonner continue après la chute de la pièce.
+  const premierInt = segsInt[0],
+    debouche = !!opTronc && !!premierInt && Math.abs(zDebutIntPiece - zFinExt) < 1e-6,
+    alesagePlusLoin = debouche && premierInt.t === 'l' && Math.abs(premierInt.p0.x - premierInt.p1.x) < 1e-6 && (piece.ops || []).some(o => ['rint', 'fint'].includes(o.k) && !o.off),
+    zDebutInt = zDebutIntPiece - (alesagePlusLoin ? largeurTronc + 0.3 : 0);
+  if (alesagePlusLoin)
+    for (const L of new Set([segsInt, segsIntEb])) if (L.length) L[0] = { ...L[0], p0: { ...L[0].p0, z: zDebutInt } };
   if (rallongeVoulue !== null && rallongeVoulue < rallongeMini - 1e-9)
     alerte(
       'Rallonge portée à ' + formatNombre(rallonge) + " mm : c'est la largeur de l'outil à tronçonner.",
@@ -304,7 +312,9 @@ function genererParcours(piece, outils) {
         continue;
       }
       const hauteurPointe = diametre / 2 / Math.tan((Math.max(1, outil.pt || 118) * Math.PI) / 360),
-        auto = -zDebutInt;
+        // trou débouchant et pièce tronçonnée : percer plus loin que la saignée. Sinon la barre est encore
+        // pleine à cet endroit, et l'outil à tronçonner continue jusqu'à l'axe après la chute de la pièce.
+        auto = debouche ? -zDebutIntPiece + largeurTronc + 0.3 : -zDebutInt;
       let profondeur = estNombre(operation.prof) ? operation.prof : auto,
         mode = operation.mode || 'plein';
       if (outil.pt >= 179) mode = mode === 'plein' ? 'pointe' : mode;
@@ -317,6 +327,7 @@ function genererParcours(piece, outils) {
         : mode === 'deb'
           ? profondeur + (outil.pt < 179 ? hauteurPointe : 0) + 1
           : profondeur + hauteurPointe);
+      resultat.profondeur = profondeur;
       resultat.hole = { r: diametre / 2, tip: outil.pt >= 179 ? 0 : hauteurPointe, zt: zFond };
       resultat.rpm = 1;
       if (outil.ft === 'tar') {
@@ -359,7 +370,7 @@ function genererParcours(piece, outils) {
               formatNombre(piece.brut.sortie) +
               ' mm).',
           );
-        if (segsInt.length && -zFond > -zDebutInt + hauteurPointe + 1.5)
+        if (segsInt.length && -zFond > Math.max(-zDebutInt, debouche ? -zDebutIntPiece + largeurTronc + 0.3 : 0) + hauteurPointe + 1.5)
           alerte('Perçage : plus profond que le profil intérieur.');
         if (outil.ft === 'plaq' && mode === 'deb')
           alerte('Foret à plaquettes débouchant : une rondelle peut être éjectée à la sortie.');
@@ -2048,6 +2059,11 @@ function genererParcours(piece, outils) {
       ];
       let stop = false;
       for (const g of gl) {
+        if (outil.prof > 0 && g.d > outil.prof + 1e-6) {
+          erreur('Gorge ' + (g.i + 1) + ' : profonde de ' + formatNombre(Math.round(g.d * 100) / 100) + ' mm, ' + outil.nom + ' est limité à ' + formatNombre(outil.prof) + ' mm.');
+          stop = true;
+          continue;
+        }
         if (largeurOutil > g.w + 1e-6) {
           erreur(
             'Gorge ' +
@@ -2433,6 +2449,11 @@ function genererParcours(piece, outils) {
           fd = filetageParDefaut(contour, filet),
           mr = estNombre(cond.ral);
         const lib = mr ? cond.ral : fd.ral;
+        const rangOp = piece.ops.indexOf(operation);
+        if (g && !piece.ops.slice(0, rangOp).some(o => o.k === (interieur ? 'gint' : 'gext') && !o.off)) {
+          erreurs.push({ m: nom + " : la gorge au bout du filetage n'est pas encore usinée. Ajoute « " + OPERATIONS[interieur ? 'gint' : 'gext'][0] + ' » avant, ou touche « Automatique ».' });
+          continue;
+        }
         if (!g && !(lib > 0))
           alerte(
             'Filetage ' +
@@ -2525,7 +2546,9 @@ function genererParcours(piece, outils) {
           );
           continue;
         }
-        const n = Math.min(20, Math.max(4, Math.ceil((filet.h / cond.ap) ** 2 * 0.8)));
+        // nombre de passes : choisi, ou calculé d'après la première passe (de 4 à 20)
+        const n = cond.np > 0 ? Math.max(1, Math.min(60, Math.round(cond.np))) : Math.min(20, Math.max(4, Math.ceil((filet.h / cond.ap) ** 2 * 0.8)));
+        resultat.passes = { n, premiere: filet.h * Math.sqrt(1 / n), derniere: filet.h * (1 - Math.sqrt((n - 1) / n)) };
         deplacer(0, bx, null);
         deplacer(0, null, za);
         deplacer(0, clr, null);
@@ -2613,17 +2636,21 @@ function genererParcours(piece, outils) {
         erreur('Tronçonnage : il faut un profil extérieur');
         continue;
       }
-      const h = rayonTrouA(zFinExt - w - 0.1);
+      const h = Math.max(rayonTrouA(zFinExt - w - 0.1), alesagePlusLoin ? premierInt.p0.x : 0);
       if (outil.pointe === 'b' && penteTronc(outil) && !(h > 0))
         alerte("Tronçonnage : la pointe de l'outil est côté barre, il restera un téton sur la pièce.");
       deplacer(0, xSecurite, zFaceActuelle + GARDE_Z);
       deplacer(0, null, zFinExt - w);
       {
-        const xe = h > 0 ? h - 0.5 : -0.2,
+        // coupe inclinée : on descend de la pente en plus, pour que les deux coins traversent la paroi
+        const xe = h > 0 ? Math.max(-0.2, h - 0.5 - penteTronc(outil)) : -0.2,
           xs = Math.min(rayonBrut, segsExt[segsExt.length - 1].p1.x + 1),
           pas = Math.max(0.05, cond.pas || 2),
           rec = Math.max(0.05, cond.rec || 0.2),
           cy = operation.cy || (xs - xe > w ? 'brise' : 'direct');
+        resultat.descente = xs - Math.max(0, xe);
+        if (outil.prof > 0 && resultat.descente > outil.prof + 1e-6)
+          erreur(nom + ' : il faut descendre de ' + formatNombre(Math.round(resultat.descente * 10) / 10) + ' mm, ' + outil.nom + ' est limité à ' + formatNombre(outil.prof) + ' mm.');
         // plonge de y à fin, d'un coup ou par petites passes
         const plonger = (y, fin) => {
           if (cy === 'direct') return deplacer(1, fin, null);
@@ -2739,7 +2766,7 @@ function genererParcours(piece, outils) {
     resi: residuels,
     part: Object.keys(couverture).filter(k => couverture[k].s.size < couverture[k].n),
     L: -zFinExt,
-    zs: zDebutInt,
+    zs: zDebutIntPiece,
     ze: zFinExt,
     holes: trous,
     tronc: !!opTronc,

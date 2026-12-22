@@ -145,7 +145,10 @@ body[data-onglet='profil'] canvas { height: 32vh; min-height: 220px; }
 #msg ul { margin: 0; padding-left: 18px; }
 #msg button { background: none; color: inherit; border-color: currentColor; }
 .mb { width: 100%; justify-content: flex-start; text-align: left; padding: 6px 8px; font-size: 14px; }
-.mb span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mb span { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-height: 1.3; }
+.averifier h3 { margin: 0 0 6px; color: var(--ink); }
+.averifier ul { margin: 0; padding-left: 18px; }
+.averifier li { margin: 5px 0; font-size: 15px; }
 .ml { display: grid; gap: 6px; margin-top: 6px; max-height: 38vh; overflow: auto; }
 #msg .ml button { justify-content: flex-start; text-align: left; border: 0; border-top: 1px solid #0002; border-radius: 0; padding: 6px 4px; font-size: 15px; color: var(--warn); }
 #msg .ml .er { color: var(--bad); }

@@ -175,6 +175,11 @@ const gardePlaquette = (outil, angle) => {
 
 // Choisit l'outil le plus adapté à une opération (d'abord parmi les outils montés).
 function outilPourOperation(piece, contour, operation, outils) {
+  // tronçonnage : un outil à tronçonner s'il y en a un, même démonté, avant un simple outil à gorge
+  if (operation.k === 'tronc') {
+    const lames = outils.filter(t => outilCompatible(operation, t) && /tron/i.test(t.nom));
+    if (lames.length) return lames.sort((a, b) => !!a.nm - !!b.nm)[0].id;
+  }
   if (outils.some(t => t.nm)) {
     const m = outilPourOperation(
       piece,

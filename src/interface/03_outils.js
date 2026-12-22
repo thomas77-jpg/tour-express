@@ -26,7 +26,7 @@ const outilsDeLaPiece = () => {
 };
 
 // Compare deux outils sans tenir compte de ce qui ne change pas le programme.
-const SANS_EFFET = ['nm', 'lu', 'nom', 'porte', 'ref'];
+const SANS_EFFET = ['nm', 'lu', 'nom', 'porte', 'ref', 'prof'];
 const empreinteOutil = t =>
   JSON.stringify(
     Object.keys(t)

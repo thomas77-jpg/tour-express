@@ -457,7 +457,12 @@ document.addEventListener('click', e => {
         contour.raw[contour.raw.length - 1].p1.z > contour.raw[contour.raw.length - 1].p0.z
           ? 'h'
           : 'a';
-    if (t === 'T' || t === 'G') q.sur = 'next';
+    // filetage ou gorge : sur le trait droit qu'on a choisi, sinon sur celui qui vient après
+    if (t === 'T' || t === 'G') {
+      let i = elementChoisi - 1;
+      while (i > 0 && !estGeometrique(piece.el[i])) i--;
+      q.sur = i >= 0 && 'lr'.includes(piece.el[i].t) ? 'last' : 'next';
+    }
     if (t === 'P') q.sur = 'last';
     piece.el.splice(elementChoisi, 0, q);
     elementChoisi++;
@@ -795,6 +800,7 @@ document.addEventListener('click', e => {
     }
     confirmation = false;
     piece.ops = [];
+    bilan = null;
     toutAfficher();
   } else if (a === 'play') {
     enLecture = !enLecture;

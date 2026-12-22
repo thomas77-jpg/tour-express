@@ -61,6 +61,9 @@ function gammeAutomatique(piece, contour, outils) {
     if (outils.some(t => t.id === o.tool && outilCompatible(o, t))) return;
     // jamais un foret plus gros que le trou : plutôt pas d'outil, et on dit lequel il faut
     if (o.k === 'perc' && trou) o.tool = trou.foret ? trou.foret.id : null;
+    // jamais un outil à gorge à la place de l'outil à tronçonner s'il y en a un, même démonté
+    else if (o.k === 'tronc' && outils.some(t => outilCompatible(o, t) && /tron/i.test(t.nom)))
+      o.tool = outils.filter(t => outilCompatible(o, t) && /tron/i.test(t.nom)).sort((a, b) => !!a.nm - !!b.nm)[0].id;
     else
       o.tool =
         (

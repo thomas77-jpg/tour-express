@@ -11,6 +11,9 @@ const texteControle = () =>
   '<b>Trajets de la plaquette vérifiés.</b>' +
   (onglet === 'sim' || opOuverte ? '' : " Le corps du porte-outil ne l'est pas : regarde s'il passe.");
 
+// Brut sans Ø : inutile de dire aussi que le perçage est plus grand que lui.
+const utile = q => piece.brut.d > 0 || !/perçage est plus grand/.test(q.m);
+
 // Bandeau d'état : profil correct, erreurs, alertes.
 function afficherMessages() {
   const m = $('#msg');
@@ -27,7 +30,7 @@ function afficherMessages() {
   const al = contour.E.find(
     q => q.i >= 0 && piece.el[q.i] && !(onglet === 'profil' && elementChoisi === q.i + 1),
   );
-  if (!piece.el.length) n = 'Départ placé. Appuie sur une flèche.';
+  if (!piece.el.length) n = onglet === 'profil' ? 'Départ placé. Appuie sur une flèche.' : ' ';
   else if (contour.E.length) {
     e = contour.E.map(q => (q.i >= 0 ? `${NOMS_ELEMENTS[piece.el[q.i].t]} : ` : '') + q.m);
   }
@@ -36,14 +39,14 @@ function afficherMessages() {
     us = ['ops', 'sim', 'code'].includes(onglet),
     sv = 'Enregistrement impossible ici : utilise Exporter dans le menu ⋮.';
   if (n || contour.E.length) {
-  } else if (!us) e = parcours ? parcours.E.filter(q => !q.op).map(tx) : [];
+  } else if (!us) e = parcours ? parcours.E.filter(q => !q.op && utile(q)).map(tx) : [];
   else if (parcours && !piece.ops.length && !parcours.E.length) n = ' '; // la page le dit déjà
   else if (parcours && (parcours.E.length || controle)) {
     listeMessages = [];
     const put = (m, x) => {
       if (!listeMessages.some(q => q.m === m)) listeMessages.push({ m, ...x });
     };
-    parcours.E.forEach(q => put(tx(q), { er: 1, op: q.op, brut: !q.op }));
+    parcours.E.filter(utile).forEach(q => put(tx(q), { er: 1, op: q.op, brut: !q.op }));
     if (controle && !parcours.E.length) controle.E.forEach(x => put(x, { er: 1, ...controle.inf[x] }));
     alertesNonMontes().forEach(q => put(q.m, { er: 1, nm: q.id }));
     if (controle && !parcours.E.length) controle.restes.forEach(q => put(q.m, { rs: 1 }));

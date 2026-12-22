@@ -188,6 +188,8 @@ function* gammeComplete(pieceRecue, outils) {
     .map(o => OPERATIONS[o.k][0]);
   for (const o of piece.ops) {
     const t = outils.find(q => q.id === o.tool);
+    if (o.k === 'tronc' && t && !/tron/i.test(t.nom))
+      bilan.manques.push({ nom: 'Outil à tronçonner', raison: 'T' + t.t + ' ' + t.nom + ' est pris à la place : vérifie qu\'il descend assez' });
     if (o.k === 'perc' && !t && contour.turn.some(s => coteDuSegment(contour, s) === 'int')) {
       const dia = trouDuProfil(contour, outils).diametre,
         nom = 'Foret HSS Ø' + formatNombre(dia);
@@ -202,35 +204,51 @@ function* gammeComplete(pieceRecue, outils) {
   // une reprise arrière est déjà dans la gamme et suffit : inutile de reproposer une ébauche à gauche
   const dejaRepris = piece.ops.some(o => o.k === 'dext') && !((mesure.finition.ext || 0) > SEUIL_FINITION);
   const dejaConseille = new Set();
-  for (const c of COTES_RESIDUEL)
-    for (const [type, seuil, cle] of [[c.ebauche, SEUIL_EBAUCHE, 'ebauche'], [c.finition, SEUIL_FINITION, 'finition']]) {
+  const etapesReste = COTES_RESIDUEL.flatMap(c => [[c, c.ebauche, SEUIL_EBAUCHE, 'ebauche'], [c, c.finition, SEUIL_FINITION, 'finition']]);
+  for (const [c, type, seuil, cle] of etapesReste) {
+    const valeur = m => m[cle][c.cote] || 0,
+      zones = m => m[cle === 'ebauche' ? 'zEbauche' : 'zFinition'][c.cote] || [];
+    if (!piece.ops.some(o => o.k === type) || (c.cote === 'ext' && dejaRepris)) continue;
+    // au plus deux outils de reprise par type d'opération
+    for (let tour = 0; tour < 2 && valeur(mesure) > seuil; tour++) {
+      const pris = new Set(piece.ops.filter(o => o.k === type).map(o => o.tool)),
+        essais = montes.filter(t => !pris.has(t.id) && outilCompatible({ k: type }, t) && (cle === 'ebauche' || t.r < 0.8));
+      const reussis = [];
+      for (const t of essais) {
+        yield OPERATIONS[type][0] + ' : essai de T' + t.t + ' ' + t.nom + '…';
+        const r = essayerReprise(piece, outils, type, t, zones(mesure), valeur);
+        if (r && r.v < valeur(mesure) * 0.7) reussis.push({ ...r, outil: t });
+      }
+      reussis.sort((a, b) => a.v - b.v);
+      let garde = null;
+      for (const r of reussis) {
+        yield 'Contrôle de T' + r.outil.t + ' ' + r.outil.nom + '…';
+        if (!calculerProgramme(r.piece, outils, 'haas').erreurs.length) {
+          garde = r;
+          break;
+        }
+      }
+      if (!garde) break;
+      piece = garde.piece;
+      mesure = garde.mesure;
+      bilan.reprises.push({ outil: garde.outil, type });
+    }
+  }
+
+  // brut derrière un épaulement : l'outil à tronçonner ou à gorge peut-il le finir ?
+  if ((mesure.finition.ext || 0) > SEUIL_FINITION) {
+    const choix = yield* chercherRepriseGorge(piece, outils, mesure);
+    if (choix) bilan.gorge = choix;
+  }
+
+  // il en reste encore : quel outil faudrait-il ?
+  const reglee = !!bilan.gorge && bilan.gorge.complet;
+  for (const [c, type, seuil, cle] of etapesReste) {
       const valeur = m => m[cle][c.cote] || 0,
         zones = m => m[cle === 'ebauche' ? 'zEbauche' : 'zFinition'][c.cote] || [];
       if (!piece.ops.some(o => o.k === type) || (c.cote === 'ext' && dejaRepris)) continue;
-      // au plus deux outils de reprise par type d'opération
-      for (let tour = 0; tour < 2 && valeur(mesure) > seuil; tour++) {
-        const pris = new Set(piece.ops.filter(o => o.k === type).map(o => o.tool)),
-          essais = montes.filter(t => !pris.has(t.id) && outilCompatible({ k: type }, t) && (cle === 'ebauche' || t.r < 0.8));
-        const reussis = [];
-        for (const t of essais) {
-          yield OPERATIONS[type][0] + ' : essai de T' + t.t + ' ' + t.nom + '…';
-          const r = essayerReprise(piece, outils, type, t, zones(mesure), valeur);
-          if (r && r.v < valeur(mesure) * 0.7) reussis.push({ ...r, outil: t });
-        }
-        reussis.sort((a, b) => a.v - b.v);
-        let garde = null;
-        for (const r of reussis) {
-          yield 'Contrôle de T' + r.outil.t + ' ' + r.outil.nom + '…';
-          if (!calculerProgramme(r.piece, outils, 'haas').erreurs.length) {
-            garde = r;
-            break;
-          }
-        }
-        if (!garde) break;
-        piece = garde.piece;
-        mesure = garde.mesure;
-        bilan.reprises.push({ outil: garde.outil, type });
-      }
+      // la reprise à la gorge suffit : on ne cherche plus que l'outil à gauche, pour laisser le choix
+      if (c.cote === 'ext' && reglee && cle === 'ebauche') continue;
       if (valeur(mesure) <= seuil) continue;
 
       // il en reste : quel outil ferait mieux ? d'abord les outils non montés, puis les outils courants
@@ -238,7 +256,7 @@ function* gammeComplete(pieceRecue, outils) {
         idLibre = 1e6,
         pistes = [
           ...outils.filter(t => t.nm && !pris.has(t.id) && outilCompatible({ k: type }, t)),
-          ...OUTILS_CONSEILLES.map((q, i) => ({ id: idLibre + i, k: 'tour', cote: c.cote, nom: nomPlaquette(q, c.nom), t: 90 + i, d: 90 + i, m: 3, marge: 2, ...q, conseil: true })),
+          ...OUTILS_CONSEILLES.filter(q => !(c.cote === 'ext' && reglee) || q.sens === 'g').map((q, i) => ({ id: idLibre + i, k: 'tour', cote: c.cote, nom: nomPlaquette(q, c.nom), t: 90 + i, d: 90 + i, m: 3, marge: 2, ...q, conseil: true })),
         ];
       let mieux = null;
       for (const t of pistes) {
@@ -247,6 +265,7 @@ function* gammeComplete(pieceRecue, outils) {
         yield 'Recherche de l\'outil qui passerait : ' + t.nom + '…';
         const r = essayerReprise(piece, [...outils, t], type, t, zones(mesure), valeur);
         if (r && r.v < valeur(mesure) * 0.5 && (!mieux || r.v < mieux.v * 0.7)) mieux = { ...r, outil: t };
+        if (mieux && mieux.v <= seuil) break; // il finit tout : inutile d'en essayer d'autres
       }
       const raison = 'pour le brut restant en ' + (cle === 'ebauche' ? 'ébauche' : 'finition') + ', vers ' + etendueZ(zones(mesure));
       if (!mieux) {
@@ -264,10 +283,6 @@ function* gammeComplete(pieceRecue, outils) {
       dejaConseille.add(c.cote);
     }
   bilan.ops = piece.ops;
-  if ((mesure.finition.ext || 0) > SEUIL_FINITION) {
-    const choix = yield* chercherRepriseGorge(piece, outils, mesure);
-    if (choix) bilan.gorge = choix;
-  }
   return bilan;
 }
 
@@ -287,11 +302,12 @@ function* chercherRepriseGorge(piece, outils, mesure) {
     if (m.erreur || !((m.finition.ext || 0) < mesure.finition.ext * 0.5)) continue;
     const c = calculerProgramme({ ...piece, ops }, outils, 'haas');
     if (c.erreurs.length || c.controle.E.length) continue;
-    essais.push({ outil: t, ops, reste: m.finition.ext || 0, temps: tempsTotal(c.controle) - tempsTotal(avant.controle) });
+    essais.push({ outil: t, ops, reste: m.finition.ext || 0, propre: !c.controle.restes.some(r => r.op !== undefined && ['fext', 'rext'].includes(c.parcours.ops[r.op].kind)), temps: tempsTotal(c.controle) - tempsTotal(avant.controle) });
   }
   // d'abord ce qui finit le mieux, puis le plus rapide (un outil déjà monté pour tronçonner évite un changement)
-  essais.sort((a, b) => (Math.abs(a.reste - b.reste) > SEUIL_FINITION ? a.reste - b.reste : a.temps - b.temps));
-  return essais[0] ? { ...essais[0], z: etendueZ(mesure.zFinition.ext || [0]), complet: essais[0].reste <= SEUIL_FINITION } : null;
+  // « propre » : le contrôle complet ne voit plus rien, même dans un piquage (un outil droit ne peut pas en suivre la pente)
+  essais.sort((a, b) => b.propre - a.propre || (Math.abs(a.reste - b.reste) > SEUIL_FINITION ? a.reste - b.reste : a.temps - b.temps));
+  return essais[0] ? { ...essais[0], z: etendueZ(mesure.zFinition.ext || [0]), complet: essais[0].propre && essais[0].reste <= SEUIL_FINITION } : null;
 }
 
 const nomPlaquette = (q, cote) => 'Outil ' + cote + (q.sens === 'g' ? ' à gauche ' : ' à droite ') + q.plq + ' R' + formatNombre(q.r);

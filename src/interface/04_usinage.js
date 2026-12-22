@@ -60,6 +60,22 @@ const texteDepartArrivee = o => {
 };
 
 const texteTravailGorge = o => (GORGES[o.k] ? { eb: 'Ébauche', fin: 'Finition' }[o.tr] || '' : '');
+// Passes vraiment calculées pour un filetage, ou null.
+const passesFiletage = o => {
+  const x = parcours && parcours.ops.find(x => x.o.id === o.id);
+  return (x && x.passes) || null;
+};
+const textePasses = o => {
+  const p = passesFiletage(o),
+    v = q => nombreTexte(Math.round(q * 1000) / 1000);
+  return p ? `<p class="hint">${p.n} passes : la première enlève ${v(p.premiere)} mm, la dernière ${v(p.derniere)} mm (au rayon).</p>` : '';
+};
+// Profondeur de perçage prise quand la case est vide.
+const indiceProfondeur = o => {
+  const x = parcours && parcours.ops.find(x => x.o.id === o.id);
+  if (x && x.profondeur) return nombreTexte(Math.round(x.profondeur * 100) / 100);
+  return nombreTexte(Math.max(0, ...contour.raw.filter((q, j) => contour.side(j) === 'int').map(q => -q.p0.z)) || null) || '?';
+};
 function champsFiletage(o, k) {
   const q = contour.T.filter(q => (q.sd === 'int') === (o.k === 'tint')).map(q =>
       filetageParDefaut(contour, q),
@@ -68,7 +84,9 @@ function champsFiletage(o, k) {
       q.length && q.every(v => Math.abs(v[a] - q[0][a]) < 1e-6)
         ? nombreTexte(Math.round(q[0][a] * 1e3) / 1e3)
         : 'automatique';
+  const ps = passesFiletage(o);
   return (
+    champNombre(k + '.c.np', 'Nombre de passes', '', ps ? String(ps.n) : 'automatique') +
     champNombre(k + '.c.app', 'Approche', 'mm', u('app')) +
     champNombre(k + '.c.ral', 'Rallonge de filetage', 'mm', u('ral'))
   );
@@ -123,7 +141,7 @@ function htmlAssistant(o, i) {
       .map(c =>
         champNombre(
           k + '.c.' + c,
-          c === 'ap' && (o.k === 'text' || o.k === 'tint') ? 'Première passe' : LIBELLES_CONDITIONS[c][0],
+          c === 'ap' && (o.k === 'text' || o.k === 'tint') ? 'Première passe visée' : LIBELLES_CONDITIONS[c][0],
           LIBELLES_CONDITIONS[c][1],
           nombreTexte(d[c]),
         ),
@@ -157,7 +175,7 @@ function htmlAssistant(o, i) {
         : ''
     }</div>`;
   else if (s === 'Profondeur')
-    h = `<div class="g">${champNombre(k + '.prof', 'Profondeur', 'mm', nombreTexte(contour.turn.length ? Math.max(0, -Math.min(0, ...contour.raw.filter((q, j) => contour.side(j) === 'int').map(q => q.p0.z))) : 0) || '')}${
+    h = `<div class="g">${champNombre(k + '.prof', 'Profondeur', 'mm', indiceProfondeur(o))}${
       t && t.ft === 'tar'
         ? ''
         : champListe(

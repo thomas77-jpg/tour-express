@@ -1,5 +1,19 @@
 # Journal des versions
 
+## 1.34.0 (22/12/2026) : vérification avant les premiers essais
+Corrigé :
+- Pièce percée et tronçonnée : l'appli perce et alèse maintenant plus loin que la saignée (largeur de l'outil + 0,3 mm). Avant, l'outil à tronçonner continuait jusqu'à l'axe après la chute de la pièce. Il s'arrête maintenant juste après avoir traversé la paroi. Écart voulu avec la V22. Une profondeur de perçage écrite à la main n'est pas changée.
+- Gorge au bout d'un filetage pas encore usinée : c'est une erreur, le code est bloqué. Avant, le filetage finissait en pleine matière avec une simple alerte.
+- Outil à tronçonner démonté : l'appli demande de le monter. Elle ne prend plus un outil à gorge à sa place sans le dire.
+- Reprise arrière : l'outil choisi doit vraiment tout finir, piquage compris. Un outil droit pouvait être pris alors qu'il laissait 0,3 mm.
+- Filetage ou gorge ajoutés après un trait droit : ils se posent sur ce trait, plus sur le suivant.
+- « Vider la gamme » efface aussi le résultat d'« Automatique ». Messages déplacés sur l'écran Brut retirés. « Garder Z » n'est plus le bouton principal.
+Ajouté :
+- Code : liste « À vérifier avant de lancer », outil par outil (rayon et position de bec, barre d'alésage, longueur de lame, tourelle dégagée).
+- Filetage : nombre de passes au choix, et ce qu'enlèvent vraiment la première et la dernière.
+- Outils à gorge et à tronçonner : « Profondeur maxi », contrôlée si elle est remplie.
+- « Automatique » plus rapide sur les pièces complexes.
+
 ## 1.33.0 (22/12/2026) : brut derrière un épaulement, avec l'outil à tronçonner
 - « Automatique » : s'il reste du brut derrière un épaulement, l'appli propose de le finir avec un outil à gorge ou à tronçonner de la tourelle, d'ajouter un outil à gauche, ou de laisser comme ça. Rien n'est ajouté sans réponse.
 - Nouvelle opération « Reprise arrière » (Usinage > Ajouter > Gorges et dégagements) : dégrossit par plongées, descend le long de la face arrière, suit le pied (piquage, rayon, chanfrein), puis tire vers le mandrin. Elle tient compte de la largeur et de la coupe inclinée de l'outil.

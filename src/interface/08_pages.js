@@ -329,6 +329,7 @@ function ficheOutil(t) {
       t.cote === 'int' ? champNombre(k + '.dmin', 'Ø mini de la barre', 'mm', 'pas de contrôle') : '',
     );
   if (t.k === 'gorge' || t.k === 'degag') champs.push(champNombre(k + '.w', 'Largeur'));
+  if (t.k === 'gorge') champs.push(champNombre(k + '.prof', 'Profondeur maxi', 'mm', 'pas de contrôle'));
   if (t.k === 'gorge' && t.cote !== 'face') {
     champs.push(champNombre(k + '.ang', 'Angle de coupe', '°', '0 = droit'));
     if (t.ang > 0) champs.push(champListe(k + '.pointe', 'Pointe la plus longue', [['p', 'Côté pièce'], ['b', 'Côté barre']], t.pointe || 'p'));
@@ -435,12 +436,14 @@ function htmlFicheOperation(o, i) {
     d = conditionsParDefaut(piece, o, t),
     k = 'ops.' + i,
     neuve = ficheNeuve,
-    champs = REGLAGES_RAPIDES.filter(c => c in d && !(o.tr === 'fin' && c === 'pas')).map(c =>
-      champGrand(k + '.c.' + c, c === 'ap' && (o.k === 'text' || o.k === 'tint') ? 'Première passe' : LIBELLES_CONDITIONS[c][0], LIBELLES_CONDITIONS[c][1], nombreTexte(d[c])),
+    filetage = o.k === 'text' || o.k === 'tint',
+    champs = REGLAGES_RAPIDES.filter(c => c in d && !(o.tr === 'fin' && c === 'pas') && !(filetage && c === 'ap')).map(c =>
+      champGrand(k + '.c.' + c, LIBELLES_CONDITIONS[c][0], LIBELLES_CONDITIONS[c][1], nombreTexte(d[c])),
     );
   ficheNeuve = false;
+  if (filetage) champs.push(champGrand(k + '.c.np', 'Nombre de passes', 'vide : calculé', passesFiletage(o) ? String(passesFiletage(o).n) : ''), textePasses(o));
   if (o.k === 'perc')
-    champs.unshift(champGrand(k + '.prof', 'Profondeur', 'mm', nombreTexte(Math.max(0, ...contour.raw.filter((q, j) => contour.side(j) === 'int').map(q => -q.p0.z)) || null) || '?'));
+    champs.unshift(champGrand(k + '.prof', 'Profondeur', 'mm', indiceProfondeur(o)));
   const erreurs = [...new Set(listeMessages.filter(m => m.er && m.op === o.id).map(m => enClair(m.m)))];
   return `<div class="voile ${neuve ? 'neuve' : ''}"><button class="voile-fond" data-a="finFiche" aria-label="Fermer la fiche"></button><div class="feuille" role="dialog" aria-label="Réglages de l'opération">
 <div class="feuille-tete"><div><h2>${nu.n}. ${nomUsinage(o)}${nu.m > 1 ? ', zone ' + (piece.ops.filter(q => q.u && q.u === o.u).indexOf(o) + 1) : ''}</h2><small>${detailUsinage(o, true)}</small></div><button class="carre" data-a="finFiche" aria-label="Fermer">${icone('fermer')}</button></div>
@@ -538,6 +541,25 @@ function afficherAvancement() {
 
 // ---------- code
 
+// Ce que l'appli ne peut pas savoir : à regarder avant de lancer, outil par outil.
+function htmlAVerifier() {
+  const L = [],
+    vus = new Set(),
+    trou = Math.max(piece.brut.d0 || 0, ...parcours.ops.filter(x => x.hole).map(x => 2 * x.hole.r));
+  for (const x of parcours.ops) {
+    const t = x.t,
+      une = (cle, texte) => {
+        if (!vus.has(t.id + cle)) L.push(`<li><b>T${t.t}</b> : ${texte}</li>`);
+        vus.add(t.id + cle);
+      };
+    if (x.M.some(m => m.comp)) une('bec', `mets le rayon ${nombreTexte(t.r)} et la position de bec ${positionBec(t)} dans le correcteur ${t.d}. Le programme utilise G41 / G42.`);
+    if (t.k === 'tour' && t.cote === 'int' && !(t.dmin > 0) && trou > 0) une('barre', `ta barre passe dans le trou de Ø${nombreTexte(trou)} ?`);
+    if (x.descente && !(t.prof > 0)) une('lame', `la lame doit descendre de ${nombreTexte(Math.round(x.descente * 10) / 10)} mm.`);
+  }
+  if (donnees.post === 'haas' || donnees.post === 'fanuc') L.push('<li>Dégage la tourelle : le premier changement d\'outil se fait là où elle se trouve.</li>');
+  return `<div class="el averifier"><h3>À vérifier avant de lancer</h3><ul>${L.join('')}</ul></div>`;
+}
+
 function pageCode() {
   const attente = !piece.ops.length
     ? "Choisis d'abord comment usiner la pièce."
@@ -548,7 +570,7 @@ function pageCode() {
     ? `<p>${attente}</p>${versUsinage()}${controle && controle.E.length && !alertesNonMontes().length ? '<button class="del large" data-a="force">Sortir le code quand même</button>' : ''}`
     : `${programme.warn.length ? `<div class="el avert"><ul>${programme.warn.map(w => `<li>${echapper(w)}</li>`).join('')}</ul></div>` : ''}
 <div class="row"><button data-a="copy" id="cp">Copier le code</button><button class="pri" data-a="dl">${icone('exporter')}Exporter</button></div>
-<p class="hint">${programme.L.length} lignes. À relire, puis à passer à vide en bloc à bloc avant d'usiner.</p><pre id="pre">${programme.L.map(l => `<div class="${l[0] === '(' ? 'c' : ''}">${echapper(l)}</div>`).join('')}</pre>`;
+<p class="hint">${programme.L.length} lignes. À relire, puis à passer à vide en bloc à bloc avant d'usiner.</p>${htmlAVerifier()}<pre id="pre">${programme.L.map(l => `<div class="${l[0] === '(' ? 'c' : ''}">${echapper(l)}</div>`).join('')}</pre>`;
   return `<h2>${icone('code')}Programme</h2>${htmlOutilsChanges()}<div class="deux code"><div><div class="el lignes">${champListe('@post', 'Commande', Object.entries(COMMANDES))}${champNombre('no', 'N° de programme', '', '1')}${champNombre('nmax', 'Broche maxi', 'tr/min', '3000')}</div>
 <details><summary>Réglages de sortie</summary><div class="el lignes">${champListe('corr', 'Rayon de bec en finition', [['g42', 'G41 / G42 machine'], ['calc', 'Calculé dans les points']], piece.corr || 'g42')}${champListe('arc', 'Écriture des arcs', [['', 'selon la commande'], ['r', 'avec R'], ['ik', 'avec I et K']])}
 ${donnees.post === 'siem' ? `<label>Ligne de retrait<input type="text" data-x="retS" value="${echapper(piece.retS || 'G0G53X340D0M4=5M1=9')}"></label>` : champNombre('degX', 'Dégagement X (Ø)', 'mm', '200') + champNombre('degZ', 'Dégagement Z', 'mm', '100')}</div>
