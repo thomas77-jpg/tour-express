@@ -98,8 +98,8 @@ function htmlAssistant(o, i) {
               : x.nm && x.id === o.tool
                 ? `<div class="row"><button class="pri" data-a="mon" data-id="${x.id}">Monter</button></div>`
                 : ''),
-          A = outilsMontes().filter(x => outilCompatible(o, x)),
-          B = outilsNonMontes().filter(x => outilCompatible(o, x));
+          A = outilsMontes().map(x => outilParId(x.id)).filter(x => outilCompatible(o, x)),
+          B = outilsNonMontes().map(x => outilParId(x.id)).filter(x => outilCompatible(o, x));
         return (
           (A.length ? '<h3>Sur la tourelle</h3>' + A.map(li).join('') : '') +
           (B.length ? '<h3>Non montés</h3>' + B.map(li).join('') : '')

@@ -2,7 +2,64 @@
 //
 // Outils montés et non montés, montage sur un poste, import d'une liste d'outils.
 
-const outilParId = id => donnees.t.find(t => t.id === id);
+// ---------- outils de l'atelier et outils de la pièce
+//
+// donnees.t : la liste de l'atelier, commune à toutes les pièces.
+// piece.outils : copie des outils utilisés par la pièce, refaite à chaque calcul. Si un outil de
+// l'atelier change ensuite, la pièce garde sa copie, donc son programme, tant que l'utilisateur
+// n'a pas choisi. piece.figes : absent = suit l'atelier, 'aVoir' = différence trouvée à l'ouverture,
+// 'oui' = l'utilisateur garde les outils de la pièce.
+
+const outilAtelier = id => donnees.t.find(t => t.id === id);
+
+// Un outil, tel que la pièce ouverte l'utilise.
+const outilParId = id => {
+  const copie = piece.figes && (piece.outils || []).find(t => t.id === id);
+  return copie || outilAtelier(id);
+};
+
+// Tous les outils à donner aux calculs de la pièce ouverte.
+const outilsDeLaPiece = () => {
+  if (!piece.figes) return donnees.t;
+  const copies = piece.outils || [];
+  return [...copies, ...donnees.t.filter(t => !copies.some(c => c.id === t.id))];
+};
+
+// Compare deux outils sans tenir compte de ce qui ne change pas le programme.
+const SANS_EFFET = ['nm', 'lu', 'nom', 'porte', 'ref'];
+const empreinteOutil = t =>
+  JSON.stringify(
+    Object.keys(t)
+      .filter(k => !SANS_EFFET.includes(k) && t[k] !== null && t[k] !== undefined && !(k === 'sens' && t[k] === 'd'))
+      .sort()
+      .map(k => [k, t[k]]),
+  );
+
+// Outils de la pièce qui ne sont plus les mêmes dans l'atelier : [{ avant, maintenant }].
+const outilsChanges = p =>
+  (p.outils || [])
+    .filter(c => (p.ops || []).some(o => o.tool === c.id))
+    .map(c => ({ avant: c, maintenant: outilAtelier(c.id) }))
+    .filter(q => !q.maintenant || empreinteOutil(q.avant) !== empreinteOutil(q.maintenant));
+
+function verifierOutils(p) {
+  if (p.figes === 'oui') return;
+  if (outilsChanges(p).length) p.figes = 'aVoir';
+  else delete p.figes;
+}
+
+// Refait la copie des outils utilisés. Une pièce figée garde les siens ; seuls les nouveaux s'ajoutent.
+function copierOutils() {
+  const utilises = [...new Set(piece.ops.map(o => o.tool))],
+    copie = t => {
+      const { nm, lu, ...q } = t;
+      return JSON.parse(JSON.stringify(q));
+    };
+  if (!piece.figes) piece.outils = utilises.map(outilAtelier).filter(Boolean).map(copie);
+  else
+    for (const id of utilises)
+      if (!piece.outils.some(t => t.id === id) && outilAtelier(id)) piece.outils.push(copie(outilAtelier(id)));
+}
 
 // Montage d'un outil en cours (id de l'outil, poste tapé).
 let montage = null;
@@ -101,6 +158,11 @@ function importerOutils(L, ps) {
       if (map.has(o.tool)) o.tool = map.get(o.tool);
     }),
   );
+  ps.forEach(p =>
+    (p.outils || []).forEach(t => {
+      if (map.has(t.id)) t.id = map.get(t.id);
+    }),
+  );
   nettoyerTourelle();
 }
 
@@ -109,6 +171,7 @@ const nouvelIdOutil = (L = []) =>
   Math.max(
     0,
     ...donnees.t.map(t => t.id),
+    ...donnees.p.flatMap(p => (p.outils || []).map(t => t.id)),
     ...L.map(t => t.id),
     ...donnees.p.flatMap(p => (p.ops || []).map(o => +o.tool || 0)),
   );

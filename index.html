@@ -13,13 +13,14 @@
 </head>
 <body>
 <header>
-  <img src="icones/logo.svg" alt="" width="46" height="34"><span class="marque">Tour<br>Express</span>
+  <button id="logo" data-a="accueil" aria-label="Accueil"><img src="icones/logo.svg" alt="" width="46" height="34"><span class="marque">Tour<br>Express</span></button>
   <select id="lib" aria-label="Pièce ouverte"></select>
   <button id="ouvrirMenu" data-a="menu" aria-label="Menu" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="4" d="M12 5v.01M12 12v.01M12 19v.01"/></svg></button>
   <div id="menu" hidden></div>
-  <input type="file" id="file" accept=".json,application/json" hidden>
+  <input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden>
 </header>
 <div id="maj" hidden role="status">Une nouvelle version est prête.<button id="installerMaj">Mettre à jour</button></div>
+<div id="annonce" role="status" hidden></div>
 <div class="lay">
   <div id="scr">
     <button id="ret" data-a="fin" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Usinage</button>
@@ -57,6 +58,8 @@
 <script src="src/interface/07_cotation.js"></script>
 <script src="src/interface/08_pages.js"></script>
 <script src="src/interface/09_taches.js"></script>
+<script src="src/interface/10_accueil.js"></script>
+<script src="src/interface/11_fiche.js"></script>
 <script src="src/interface/interface.js"></script>
 <script src="src/hors_ligne.js"></script>
 </body>

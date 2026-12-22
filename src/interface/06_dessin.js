@@ -125,7 +125,7 @@ function matiereAvantOperation() {
   }
   const key =
     'C' +
-    JSON.stringify([piece.brut, piece.dep, piece.el, piece.ops.slice(0, n), piece.corr, n ? donnees.t : 0]);
+    JSON.stringify([piece.brut, piece.dep, piece.el, piece.ops.slice(0, n), piece.corr, n ? outilsDeLaPiece() : 0]);
   if (cleRestant === key) return grilleRestante;
   cleRestant = key;
   infosRestant = null;
@@ -133,7 +133,7 @@ function matiereAvantOperation() {
   if (n && !contour.E.length)
     try {
       const Q = { ...piece, ops: piece.ops.slice(0, n).filter(o => outilParId(o.tool)) },
-        g = genererParcours(Q, donnees.t);
+        g = genererParcours(Q, outilsDeLaPiece());
       if (!g.ops.length) throw 0;
       const o = ecrireProgramme(Q, g, donnees.post),
         m9 = mouvementsCentreBec(relireProgramme(o.L, o.M, Q, g), g);

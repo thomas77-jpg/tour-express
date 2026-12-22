@@ -7,7 +7,7 @@ let travail = null; // recherche en cours : { texte }
 let bilan = null; // résultat affiché dans l'onglet Usinage : { type: 'auto' | 'opti', id de la pièce, ... }
 let numeroTache = 0;
 
-const etatPiece = () => JSON.stringify([piece, donnees.t, donnees.post]);
+const etatPiece = () => JSON.stringify([{ ...piece, outils: 0 }, outilsDeLaPiece().map(t => ({ ...t, lu: 0 })), donnees.post]);
 
 function lancerTache(recherche, fini) {
   const n = ++numeroTache,
@@ -46,7 +46,7 @@ function lancerTache(recherche, fini) {
 // ---------- Automatique
 function lancerAutomatique() {
   const gammeAvant = piece.ops;
-  lancerTache(gammeComplete(JSON.parse(JSON.stringify(piece)), donnees.t), r => {
+  lancerTache(gammeComplete(JSON.parse(JSON.stringify(piece)), outilsDeLaPiece()), r => {
     const change = r.ajouts.length || r.reprises.length;
     if (change) piece.ops = r.ops;
     bilan = { type: 'auto', piece: piece.id, ajouts: r.ajouts, reprises: r.reprises, manques: r.manques, gammeAvant: change ? gammeAvant : null };
@@ -56,7 +56,7 @@ function lancerAutomatique() {
 
 // ---------- Optimiser
 function lancerOptimisation() {
-  lancerTache(optimiserGamme(JSON.parse(JSON.stringify(piece)), donnees.t, donnees.post), r => {
+  lancerTache(optimiserGamme(JSON.parse(JSON.stringify(piece)), outilsDeLaPiece(), donnees.post), r => {
     const { piece: optimisee, ...reste } = r;
     bilan = { type: 'opti', ...reste, piece: piece.id, optimisee, etat: etatPiece() };
     if (onglet === 'ops') afficherPage();

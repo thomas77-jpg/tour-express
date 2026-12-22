@@ -4,7 +4,7 @@ Programmation conversationnelle de tournage, façon FAPT : on dessine le profil 
 
 Tour Express est un clone de **Conversationnel tour V22**, avec l'accord de son auteur. L'appli d'origine n'est jamais modifiée : une copie exacte est rangée dans `reference/` pour comparaison.
 
-**Version actuelle : 1.25.0** (le numéro se change à un seul endroit : `src/version.js`)
+**Version actuelle : 1.27.0** (le numéro se change à un seul endroit : `src/version.js`)
 
 ## Ouvrir l'appli
 Double-clic sur `index.html` : elle s'ouvre dans le navigateur, sans réseau. Sa sauvegarde (`tour-express`) est séparée de celle de la V22.
@@ -21,7 +21,7 @@ Le mode hors ligne demande une adresse en https : un simple double-clic ne suffi
 
 **Mise à jour :** renvoyer les mêmes fichiers sur GitHub, avec un nouveau numéro dans `src/version.js`. Le téléphone affiche « Une nouvelle version est prête ».
 
-**Attention :** les pièces sont enregistrées dans le navigateur du téléphone. Vider les données du site les efface : utiliser de temps en temps menu ⋮ > Exporter tout.
+**Attention :** les pièces sont enregistrées dans le navigateur du téléphone. Vider les données du site les efface : utiliser de temps en temps Paramètres > Tout copier dans un fichier.
 
 ## Numéros de version : `1.AJOUTS.CORRECTIFS`
 - `1` : version 1.
@@ -64,6 +64,8 @@ src/interface/              les écrans, dans l'ordre de chargement :
   07_cotation.js              cotes automatiques, quadrillage, schéma du brut
   08_pages.js                 contenu des onglets, menu, dessins des plaquettes
   09_taches.js                lancement d'Automatique et d'Optimiser, cartes de résultat
+  10_accueil.js               accueil, bibliothèque de pièces, partage, paramètres
+  11_fiche.js                 fiche de réglage, dessin des porte-outils, liste des écrans
   interface.js                démarrage, gestes et boutons (chargé en dernier)
 anciennes_versions/         la version d'avant, pour pouvoir revenir en arrière
 tests/                      banc de test (voir plus bas)
@@ -80,6 +82,12 @@ Il garantit qu'une modification ne casse rien sans qu'on le voie.
 Le banc fait calculer 20 pièces de test (`tests/pieces_test.js`) par le moteur de la V22 et par celui de Tour Express. Pour chaque pièce, il compare tout, sans arrondi : profil, gamme, parcours, programmes des 4 commandes, simulation, temps. Les pièces passent par chaque partie du moteur : gorges avec chanfreins et rayons, perçages de tous genres, alésage et filetage intérieur, outil à gauche, matière restante, sens ↓ sans lissage, cotes à calculer, Z provisoire, piquage E, tronçonnage, et plusieurs pièces avec des erreurs voulues.
 
 Tant que les correctifs doivent rester invisibles, le banc doit afficher « 20 pièces identiques ». Quand on changera volontairement un résultat, par exemple une nouvelle sortie Haas, le banc montrera la différence, et on la validera exprès.
+
+## Pièces et outils
+- **Charger** montre les pièces enregistrées (recherche, favorites, copie, partage, suppression).
+- **Partager** envoie une pièce avec ses outils dans un fichier `..._tour_express.txt`, à ouvrir avec Importer.
+- Chaque pièce garde une copie de ses outils (`outils`). Si un outil de l'atelier change, la pièce garde son programme et l'appli demande quoi faire (`figes` : `aVoir` ou `oui`).
+- **Outils > Fiche** : ce qu'il faut monter, avec porte-outil et plaquette ; s'imprime ou s'enregistre en PDF.
 
 ## Automatique et Optimiser
 **Automatique** ajoute les opérations manquantes, puis mesure le brut que la plaquette n'a pas atteint. S'il en reste, il essaie les autres outils montés (à gauche, plus pointus), sur les seules zones concernées. Si rien ne passe, il cherche dans les outils non montés, puis parmi des outils courants, et dit lequel manque.
@@ -106,7 +114,7 @@ Les noms courts ci-dessous sont gardés tels quels : ce sont ceux des sauvegarde
 
 **Opération** : `k` type (`face`, `perc`, `rext`, `rint`, `fext`, `fint`, `gext`, `gint`, `gface`, `neck`, `ninn`, `text`, `tint`, `tronc`), `tool` n° de l'outil, `c` conditions tapées par l'utilisateur, `pa`/`pb` points de départ et d'arrivée, `da`/`db` sens d'approche et de dégagement, `dir` sens de coupe, `lis` lissage, `tr` ébauche ou finition de gorge, `cy` cycle, `prof`/`mode` perçage, `u` groupe d'OP.
 
-**Outil** : `k` genre (`tour`, `gorge`, `filet`, `foret`, `degag`), `cote`, `nom`, `t` poste, `d` correcteur, `m` sens de broche, `nm` non monté, plus selon le genre : `plq` plaquette, `kr` angle d'attaque, `r` rayon de bec, `la` longueur d'arête, `marge`, `sens` (`g` à gauche), `dmin`, `w` largeur, `ft` genre de foret, `dia`, `pt` angle de pointe, `pas`, `arr`.
+**Outil** : `k` genre (`tour`, `gorge`, `filet`, `foret`, `degag`), `cote`, `nom`, `t` poste, `d` correcteur, `m` sens de broche, `nm` non monté, `porte` et `ref` références du porte-outil et de la plaquette, plus selon le genre : `plq` plaquette, `kr` angle d'attaque, `r` rayon de bec, `la` longueur d'arête, `marge`, `sens` (`g` à gauche), `dmin`, `w` largeur, `ft` genre de foret, `dia`, `pt` angle de pointe, `pas`, `arr`.
 
 ## Prudence
 Le contrôle par la simulation vérifie que le programme est cohérent avec lui-même, pas qu'il est juste pour ta machine. Avant d'usiner : relire, puis passer à vide en bloc à bloc.

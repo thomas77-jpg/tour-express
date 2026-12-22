@@ -44,8 +44,9 @@ let donnees = { p: [], t: outilsParDefaut(), post: 'haas', ta: { t: 'C', v: 0.5,
 // La pièce ouverte.
 let piece;
 
-// Onglet affiché : brut, profil, outils, ops, sim ou code.
-let onglet = 'profil';
+// Écran affiché. Onglets : brut, profil, outils, ops, sim, code. Autres écrans : accueil, nouvelle,
+// charger, parametres, fiche.
+let onglet = 'accueil';
 
 // Élément du profil choisi (0 = point de départ, 1 = premier élément...).
 let elementChoisi = 0;

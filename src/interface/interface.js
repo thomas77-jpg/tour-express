@@ -275,15 +275,7 @@ document.addEventListener('change', e => {
     piece.isoF = t.checked;
     toutAfficher();
   } else if (t.id === 'lib') {
-    tousAngles = null;
-    piece = donnees.p.find(p => p.id === t.value);
-    elementChoisi = 0;
-    historique = [];
-    annulations = [];
-    enLecture = false;
-    opOuverte = null;
-    ajoutOuvert = false;
-    toutAfficher();
+    ouvrirPiece(donnees.p.find(p => p.id === t.value));
   } else if (t.id === 'file' && t.files[0])
     t.files[0].text().then(s => {
       try {
@@ -299,16 +291,11 @@ document.addEventListener('change', e => {
         if (Array.isArray(a.t)) importerOutils(a.t, a.p);
         donnees.p.push(...a.p);
         montage = null;
-        piece = a.p[0];
-        elementChoisi = 0;
-        historique = [];
-        annulations = [];
-        toutAfficher();
+        piecesImportees(a.p);
       } catch (x) {
-        const m = $('#msg');
-        m.className = 'e';
-        m.textContent = "Ce fichier n'est pas un export de cet outil.";
+        annoncer("Ce fichier ne vient pas de Tour Express.", true);
       }
+      t.value = ''; // pour pouvoir reprendre le même fichier
     });
 });
 
@@ -341,10 +328,10 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   const a = b.dataset.a;
-  if (a !== 'delp' && a !== 'vide') confirmation = false;
+  if (a !== 'vide') confirmation = false;
   if (
     tousAngles &&
-    (b.dataset.tab || b.id === 'new' || b.id === 'dup' || ['add', 'sel', 'undo', 'redo', 'aller'].includes(a))
+    (b.dataset.tab || ['add', 'sel', 'undo', 'redo', 'aller'].includes(a))
   )
     tousAngles = null;
   if (a === 'mbx') {
@@ -378,29 +365,6 @@ document.addEventListener('click', e => {
     afficherMessages();
     afficherPage();
     scrollTo(0, 0);
-  } else if (b.id === 'new') {
-    piece = normaliserPiece({
-      nom: 'Nouvelle pièce',
-      brut: { d: 50, d0: null, sur: 1, sortie: 80, mat: piece.brut.mat },
-      dep: { x: 0, z: 0 },
-      el: [],
-      v4: 1,
-      auto: false,
-    });
-    donnees.p.push(piece);
-    elementChoisi = 0;
-    historique = [];
-    annulations = [];
-    onglet = 'brut';
-    toutAfficher();
-  } else if (b.id === 'dup') {
-    piece = JSON.parse(JSON.stringify(piece));
-    piece.id = nouvelIdPiece();
-    piece.nom += ' (copie)';
-    donnees.p.push(piece);
-    historique = [];
-    annulations = [];
-    toutAfficher();
   } else if (a === 'ta') {
     tousAngles = tousAngles ? null : { ex: new Set() };
     zoom.vu = null;
@@ -526,20 +490,6 @@ document.addEventListener('click', e => {
     const q = contour.alts[elementChoisi - 1];
     piece.el[q.key].alt = ((piece.el[q.key].alt || 0) + 1) % q.n;
     toutAfficher();
-  } else if (a === 'delp') {
-    if (!confirmation) {
-      confirmation = true;
-      afficherPage();
-      return;
-    }
-    confirmation = false;
-    donnees.p = donnees.p.filter(p => p !== piece);
-    if (!donnees.p.length) donnees.p = [normaliserPiece(pieceAxe())];
-    piece = donnees.p[0];
-    elementChoisi = 0;
-    historique = [];
-    annulations = [];
-    toutAfficher();
   } else if (a === 'selt') {
     montage = null;
     outilOuvert = true;
@@ -610,7 +560,7 @@ document.addEventListener('click', e => {
     afficherPage();
   } else if (a === 'mok') {
     const n = posteTape(),
-      t = montage && outilParId(montage.id);
+      t = montage && outilAtelier(montage.id);
     if (!n || !t) return;
     monter(t, n);
     montage = null;
@@ -648,7 +598,7 @@ document.addEventListener('click', e => {
         q.tool = +b.dataset.v;
         if (opAGauche(q) !== g0) echangerDepartArrivee(q);
       });
-    const x = outilParId(+b.dataset.v);
+    const x = outilAtelier(+b.dataset.v) || outilParId(+b.dataset.v);
     noterUtilisation(x);
     montage = x.nm ? { id: x.id, v: String(posteLibre()) } : null;
     toutAfficher();
@@ -801,10 +751,9 @@ document.addEventListener('click', e => {
         ({ siem: '.MPF', iso: '.txt' }[donnees.post] || '.nc'),
       programme.L.join('\r\n') + '\r\n',
     );
-  else if (a === 'exp')
-    telecharger('tour_express_sauvegarde.json', JSON.stringify({ p: donnees.p, t: donnees.t }));
   else if (a === 'imp') $('#file').click();
 });
 
 addEventListener('resize', dessiner);
+verifierOutils(piece);
 toutAfficher();

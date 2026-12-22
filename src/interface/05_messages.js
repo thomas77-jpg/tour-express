@@ -243,8 +243,9 @@ function recalculerTout() {
   numeroCalcul++;
   contour = construireContour(piece);
   try {
-    ({ parcours, programme, controle } = calculerProgramme(piece, donnees.t, donnees.post));
+    ({ parcours, programme, controle } = calculerProgramme(piece, outilsDeLaPiece(), donnees.post));
     if (controle) preparerSimulation();
+    copierOutils();
   } catch (x) {
     parcours = {
       E: [{ i: null, m: "Ce profil n'a pas pu être calculé (" + x.message + ')' }],
@@ -262,7 +263,7 @@ function recalculerTout() {
   afficherMessages();
   sauvegarder();
   const ae = document.activeElement;
-  if (ae && ae.matches('main input[type=text]')) {
+  if (ae && ae.matches('main input[type=text], main input[type=search]')) {
     dessiner();
     afficherAvancement();
   } else afficherPage();

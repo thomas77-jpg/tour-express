@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 1.27.0 (22/12/2026) : fiche de réglage
+- Outils > Fiche : poste, correcteur, sens de broche, dessin du porte-outil, plaquette, position de bec, opérations. Pour la pièce ou pour toute la tourelle. S'imprime ou s'enregistre en PDF.
+- Deux champs facultatifs par outil : références du porte-outil et de la plaquette.
+
+## 1.26.0 (22/12/2026) : accueil et bibliothèque de pièces
+- Écran d'accueil : reprendre, nouvelle pièce (avec son nom), charger, paramètres. Le bouton Retour du téléphone y ramène.
+- Charger : miniature de chaque pièce, recherche, favorites, copier, partager, supprimer.
+- Partage d'une pièce avec ses outils par le téléphone.
+- Chaque pièce garde ses outils : modifier un outil de l'atelier ne change plus les anciens programmes sans prévenir.
+- Paramètres : commande, broche maxi, copie de sauvegarde (avec rappel), recherche de mise à jour, version.
+
+(1.26.0 et 1.27.0 livrées ensemble.)
+
 ## 1.25.0 (21/12/2026) : Optimiser
 - Bouton « Optimiser » : temps avant / après, détail des gains, puis « Appliquer » ou « Laisser comme avant ».
 - Sur les 13 pièces de test calculables : 6,5 % de temps en moins au total, de 0 à 17 % selon la pièce.

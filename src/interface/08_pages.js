@@ -42,6 +42,13 @@ const TRACES = {
   arriere: 'M15 5l-8 7 8 7',
   cotes: 'M3 5v14M21 5v14M3 12h18M7 9l-4 3 4 3M17 9l4 3-4 3',
   baguette: 'M4 20L15 9M13 7l4 4M18 3v4M16 5h4M20 12v3M18.5 13.5h3M9 3v3M7.5 4.5h3',
+  maison: 'M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6',
+  dossier: 'M3 6h6l2 2h10v11H3z',
+  partager: 'M12 15V3M8 7l4-4 4 4M5 11v9h14v-9',
+  reglages: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5',
+  etoile: 'M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8z',
+  imprimer: 'M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7z',
+  loupe: 'M10 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14M15.5 15.5 21 21',
   fleche: 'M4 12h15M13 6l6 6-6 6',
   A: 'M4 18A15 15 0 0 1 20 6',
   C: 'M4 20V11l7-7h9',
@@ -79,10 +86,9 @@ function habiller() {
   m.hidden = !menuOuvert;
   $('#ouvrirMenu').setAttribute('aria-expanded', menuOuvert);
   if (menuOuvert)
-    m.innerHTML = `<button id="new">${icone('plus')}Nouvelle pièce</button><button id="dup">${icone('copier')}Copier cette pièce</button><hr>
-<button data-a="exp">${icone('exporter')}Exporter tout</button><button data-a="imp">${icone('importer')}Importer</button><hr>
-<button class="del" data-a="delp">${icone('poubelle')}${confirmation ? 'Confirmer la suppression' : 'Supprimer cette pièce'}</button>
-<p>Tour Express ${VERSION_APPLI}<br>${sauvegardeOk ? 'Enregistré sur cet appareil' : 'Enregistrement impossible'}</p>`;
+    m.innerHTML = `<button data-a="accueil">${icone('maison')}Accueil</button><button data-a="nouvelle">${icone('plus')}Nouvelle pièce</button><button data-a="charger">${icone('dossier')}Charger une pièce</button><hr>
+<button data-a="copierPiece" data-id="${piece.id}">${icone('copier')}Copier cette pièce</button><button data-a="partager" data-id="${piece.id}">${icone('partager')}Partager cette pièce</button><hr>
+<button data-a="parametres">${icone('reglages')}Paramètres</button>`;
 }
 
 // ---------- profil
@@ -118,11 +124,35 @@ ${champCase('tronc', 'Tronçonner la pièce à la fin')}`;
 
 // ---------- outils
 
+// Contour de la plaquette, pointe en [0, 0], arête de 40 : points [x vers le haut, z vers la droite].
+function contourPlaquette(t) {
+  const miroir = estOutilAGauche(t) ? -1 : 1;
+  const angle = PLAQUETTES[t.plq][0],
+    attaque = t.kr || PLAQUETTES[t.plq][1],
+    a1 = ((180 - attaque) * Math.PI) / 180,
+    a2 = a1 - (angle * Math.PI) / 180,
+    forme = t.plq[0],
+    dir = (a, l) => [Math.sin(a) * l, Math.cos(a) * l * miroir],
+    u = dir(a1, 40),
+    v = dir(a2, 40);
+  let p;
+  if (forme === 'T') p = [[0, 0], u, v];
+  else if (forme === 'W') {
+    const m = (a1 + a2) / 2,
+      o = dir(m, 30);
+    p = [0, 1, 2, 3, 4, 5].map(k => {
+      const b = m + Math.PI + (k * Math.PI) / 3,
+        r = k % 2 ? 19.6 : 30;
+      return [o[0] + Math.sin(b) * r, o[1] + Math.cos(b) * r * miroir];
+    });
+  } else p = [[0, 0], u, [u[0] + v[0], u[1] + v[1]], v];
+  return p;
+}
+
 // Dessin de l'outil : la vraie forme de la plaquette, orientée comme sur la machine
 // (mandrin à gauche, pointe de la pièce à droite). W = taille en pixels.
 function dessinOutil(t, W = 52) {
-  const interieur = t.cote === 'int',
-    miroir = estOutilAGauche(t) ? -1 : 1;
+  const interieur = t.cote === 'int';
   const OR = '#d9961a',
     OR_CLAIR = '#f7ca52',
     BORD = '#7a4f00',
@@ -149,25 +179,9 @@ function dessinOutil(t, W = 52) {
   const reduire = (p, c, q) => p.map(([a, b]) => [c[0] + (a - c[0]) * q, c[1] + (b - c[1]) * q]);
   let dessin;
   if (t.k === 'tour') {
-    const angle = PLAQUETTES[t.plq][0],
-      attaque = t.kr || PLAQUETTES[t.plq][1],
-      a1 = ((180 - attaque) * Math.PI) / 180,
-      a2 = a1 - (angle * Math.PI) / 180,
+    const p = contourPlaquette(t),
       forme = t.plq[0],
-      dir = (a, l) => [Math.sin(a) * l, Math.cos(a) * l * miroir],
-      u = dir(a1, 40),
-      v = dir(a2, 40);
-    let p;
-    if (forme === 'T') p = [[0, 0], u, v];
-    else if (forme === 'W') {
-      const m = (a1 + a2) / 2,
-        o = dir(m, 30);
-      p = [0, 1, 2, 3, 4, 5].map(k => {
-        const b = m + Math.PI + (k * Math.PI) / 3,
-          r = k % 2 ? 19.6 : 30;
-        return [o[0] + Math.sin(b) * r, o[1] + Math.cos(b) * r * miroir];
-      });
-    } else p = [[0, 0], u, [u[0] + v[0], u[1] + v[1]], v];
+      angle = PLAQUETTES[t.plq][0];
     const c = [0, 1].map(j => p.reduce((s, q) => s + q[j], 0) / p.length),
       rond = angle < 40 ? 4 : forme === 'T' ? 6 : 8;
     dessin = cadrer([
@@ -222,7 +236,7 @@ function pageOutils() {
   const t = donnees.t[outilChoisi];
   if (outilOuvert && t) return ficheOutil(t);
   const liste = L => L.map(x => ligneOutil(x, 'selt', 0, false)).join('') || '<p>Aucun outil</p>';
-  return `<h2>${icone('outils')}Outils</h2><h3>Sur la tourelle</h3>${liste(outilsMontes())}<h3>Non montés</h3>${liste(outilsNonMontes())}
+  return `<div class="titre"><h2>${icone('outils')}Outils</h2><button data-a="fiche">${icone('imprimer')}Fiche</button></div>${htmlOutilsChanges()}<h3>Sur la tourelle</h3>${liste(outilsMontes())}<h3>Non montés</h3>${liste(outilsNonMontes())}
 <div class="row"><button class="pri" data-a="addt">${icone('plus')}Ajouter un outil</button></div><p class="hint">La liste sert pour toutes tes pièces.</p>`;
 }
 
@@ -237,12 +251,14 @@ function ficheOutil(t) {
     `<label>Nom<input type="text" data-x="${k}.nom" value="${echapper(t.nom)}"></label>`,
     champListe(k + '.k', 'Type', [['tour', 'Plaquette'], ['gorge', 'Gorge, tronçonnage'], ['filet', 'Filetage'], ['foret', 'Perçage'], ['degag', 'Dégagement 45°']]),
     t.k !== 'foret' ? champListe(k + '.cote', 'Travail', [['ext', 'Extérieur'], ['int', 'Intérieur'], ...(t.k === 'gorge' ? [['face', 'Face']] : [])]) : '',
+    `<label>Porte-outil<input type="text" data-x="${k}.porte" value="${echapper(t.porte)}" placeholder="référence, facultatif"></label>`,
+    t.k === 'foret' ? '' : `<label>Plaquette<input type="text" data-x="${k}.ref" value="${echapper(t.ref)}" placeholder="référence, facultatif"></label>`,
     t.nm ? '' : champNombre(k + '.d', 'Correcteur', ''),
     champListe(k + '.m', 'Sens de broche', [[3, 'M3'], [4, 'M4']]),
   ];
   if (t.k === 'tour')
     champs.push(
-      champListe(k + '.plq', 'Plaquette', Object.keys(PLAQUETTES).map(p => [p, p + ' (' + PLAQUETTES[p][0] + '°)'])),
+      champListe(k + '.plq', 'Forme de plaquette', Object.keys(PLAQUETTES).map(p => [p, p + ' (' + PLAQUETTES[p][0] + '°)'])),
       champNombre(k + '.kr', "Angle d'attaque", '°', nombreTexte(PLAQUETTES[t.plq][1])),
       champNombre(k + '.r', 'Rayon de bec'),
       champNombre(k + '.la', "Longueur d'arête", 'mm', '12'),
@@ -345,7 +361,7 @@ function pageUsinage() {
     pret = !contour.E.length && contour.turn.length > 0;
   return `<div class="titre"><h2>${icone('ops')}Usinage</h2><button class="auto" data-a="auto" ${pret && !travail ? '' : 'disabled'}>${ETINCELLE}Automatique</button></div>
 ${!pret ? '<p class="mal">Termine d\'abord le profil.</p>' : !piece.ops.length ? "<p>La gamme est vide. « Automatique » la remplit d'après le profil, ou ajoute tes opérations une par une.</p>" : manquants.length ? `<p class="alerte">Pas encore prévu : ${manquants.join(', ').toLowerCase()}.</p>` : ''}
-${htmlTravail()}${htmlBilan()}
+${htmlOutilsChanges()}${htmlTravail()}${htmlBilan()}
 ${regrouperEnUnites(piece.ops).map(carteUsinage).join('')}
 <div class="row"><button data-a="aj">${icone('plus')}Ajouter une opération</button>${piece.ops.length ? `<button class="pri" data-a="optimiser" ${travail || codeBloque() || controle.E.length ? 'disabled' : ''}>${icone('baguette')}Optimiser</button>` : ''}</div>
 ${piece.ops.length ? champCase('vite', 'Rouler plus vite à vide') + '<p class="hint">Même trajectoire, vitesse plus grande seulement là où l\'outil est loin de la matière.</p>' : ''}
@@ -415,13 +431,13 @@ function pageCode() {
     : `${programme.warn.length ? `<div class="el avert"><ul>${programme.warn.map(w => `<li>${echapper(w)}</li>`).join('')}</ul></div>` : ''}
 <div class="row"><button data-a="copy" id="cp">Copier le code</button><button class="pri" data-a="dl">${icone('exporter')}Exporter</button></div>
 <p class="hint">${programme.L.length} lignes. À relire, puis à passer à vide en bloc à bloc avant d'usiner.</p><pre id="pre">${programme.L.map(l => `<div class="${l[0] === '(' ? 'c' : ''}">${echapper(l)}</div>`).join('')}</pre>`;
-  return `<h2>${icone('code')}Programme</h2><div class="deux code"><div><div class="el lignes">${champListe('@post', 'Commande', Object.entries(COMMANDES))}${champNombre('no', 'N° de programme', '', '1')}${champNombre('nmax', 'Broche maxi', 'tr/min', '3000')}</div>
+  return `<h2>${icone('code')}Programme</h2>${htmlOutilsChanges()}<div class="deux code"><div><div class="el lignes">${champListe('@post', 'Commande', Object.entries(COMMANDES))}${champNombre('no', 'N° de programme', '', '1')}${champNombre('nmax', 'Broche maxi', 'tr/min', '3000')}</div>
 <details><summary>Réglages de sortie</summary><div class="el lignes">${champListe('corr', 'Rayon de bec en finition', [['g42', 'G41 / G42 machine'], ['calc', 'Calculé dans les points']], piece.corr || 'g42')}${champListe('arc', 'Écriture des arcs', [['', 'selon la commande'], ['r', 'avec R'], ['ik', 'avec I et K']])}
 ${donnees.post === 'siem' ? `<label>Ligne de retrait<input type="text" data-x="retS" value="${echapper(piece.retS || 'G0G53X340D0M4=5M1=9')}"></label>` : champNombre('degX', 'Dégagement X (Ø)', 'mm', '200') + champNombre('degZ', 'Dégagement Z', 'mm', '100')}</div>
 ${donnees.post === 'iso' ? `<label class="ck"><input type="checkbox" id="isoF" ${piece.isoF !== false ? 'checked' : ''}>Écrire les avances F</label>` : ''}</details></div><div>${code}</div></div>`;
 }
 
-const PAGES = { brut: pageBrut, profil: pageProfil, outils: pageOutils, ops: pageUsinage, sim: pageSimulation, code: pageCode };
+// La liste des écrans (PAGES) est dans 11_fiche.js, le dernier fichier d'écrans chargé.
 
 // ---------- boutons propres à cette interface (les autres sont dans interface.js)
 
@@ -434,13 +450,12 @@ document.addEventListener('click', e => {
     habiller();
     return;
   }
-  // le menu se ferme dès qu'on touche ailleurs, sauf pour confirmer une suppression
-  if (menuOuvert && a !== 'delp') {
+  // le menu se ferme dès qu'on touche ailleurs
+  if (menuOuvert) {
     menuOuvert = false;
     $('#menu').hidden = true;
     $('#ouvrirMenu').setAttribute('aria-expanded', false);
   }
-  if (a === 'delp' && confirmation) menuOuvert = false;
   if (a === 'plein') {
     brutCreux = false;
     piece.brut.d0 = null;
@@ -467,7 +482,4 @@ document.addEventListener('click', e => {
     dessiner();
     afficherAvancement();
   }
-});
-document.addEventListener('change', e => {
-  if (e.target.id === 'lib') brutCreux = false;
 });
