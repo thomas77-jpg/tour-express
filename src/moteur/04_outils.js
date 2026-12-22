@@ -141,6 +141,12 @@ const outilCompatible = (operation, outil) => {
   return outil.k === infos[1] && (infos[1] === 'foret' || !infos[2] || outil.cote === infos[2]);
 };
 
+// Outil à tronçonner à coupe inclinée : écart de longueur entre ses deux coins (0 pour une coupe droite).
+// « pointe » dit quel coin est le plus long : 'p' côté pièce (elle tombe sans téton), 'b' côté barre.
+// Le X de l'outil est toujours celui du coin le plus long : c'est lui qui touche au réglage.
+const penteTronc = outil =>
+  outil && outil.k === 'gorge' && outil.cote !== 'face' && outil.ang > 0 ? outil.w * Math.tan((Math.min(outil.ang, 45) * Math.PI) / 180) : 0;
+
 // champ de hauteur : position du centre de bec en fonction de z (repere local, matiere en bas)
 // Longueur de l'arête de coupe (12 mm si elle n'est pas renseignée).
 const longueurArete = outil => (outil.la > 0 ? outil.la : 12);

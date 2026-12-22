@@ -19,30 +19,21 @@ function gammeAutomatique(piece, contour, outils) {
     aExterieur = cotes.includes('ext') || cotes.includes('face'),
     aInterieur = cotes.includes('int');
   if (piece.brut.sur > 0) liste.push(reprendre('face'));
+  const trou = aInterieur ? trouDuProfil(contour, outils) : null;
   if (aInterieur) {
-    const mn = Math.min(
-        ...contour.turn
-          .filter((s, i) => cotes[i] === 'int')
-          .flatMap(s => polyligne([s]).map(p => p.x))
-          .filter(x => x > 0.01),
-      ),
-      pr = anciennes.filter(o => o.k === 'perc');
+    const pr = anciennes.filter(o => o.k === 'perc');
     if (pr.length) liste.push(...pr);
     else if (!(piece.brut.d0 > 0)) {
       const o = reprendre('perc');
-      const f = outils
-        .filter(
-          t => t.k === 'foret' && ['hss', 'carb', 'plaq'].includes(t.ft) && t.dia / 2 <= mn - 0.2 + 1e-9,
-        )
-        .sort((a, b) => !!a.nm - !!b.nm || b.dia - a.dia)[0];
-      o.tool = f ? f.id : null;
+      o.tool = trou.foret ? trou.foret.id : null;
       liste.push(o);
     }
   } else liste.push(...anciennes.filter(o => o.k === 'perc'));
   if (aExterieur) liste.push(reprendre('rext'));
-  if (aInterieur) liste.push(reprendre('rint'));
+  const aleser = aInterieur && !trou.seul;
+  if (aleser) liste.push(reprendre('rint'));
   if (aExterieur) liste.push(reprendre('fext'));
-  if (aInterieur) liste.push(reprendre('fint'));
+  if (aleser) liste.push(reprendre('fint'));
   for (const [k, s] of [
     ['gext', 'ext'],
     ['gint', 'int'],
@@ -61,12 +52,16 @@ function gammeAutomatique(piece, contour, outils) {
         !estOutilAGauche(t) &&
         (!['fext', 'fint'].includes(o.k) || t.r < 0.8) &&
         (o.k !== 'face' || (t.kr || PLAQUETTES[t.plq][1]) >= 90) &&
-        (o.k !== 'tronc' || /tron/i.test(t.nom)),
+        (o.k !== 'tronc' || /tron/i.test(t.nom)) &&
+        (!GORGES[o.k] || !penteTronc(t)),
     ) ||
     tools.find(t => outilCompatible(o, t) && !estOutilAGauche(t)) ||
     tools.find(t => outilCompatible(o, t));
   liste.forEach(o => {
-    if (!outils.some(t => t.id === o.tool && outilCompatible(o, t)))
+    if (outils.some(t => t.id === o.tool && outilCompatible(o, t))) return;
+    // jamais un foret plus gros que le trou : plutôt pas d'outil, et on dit lequel il faut
+    if (o.k === 'perc' && trou) o.tool = trou.foret ? trou.foret.id : null;
+    else
       o.tool =
         (
           choisir(
@@ -136,6 +131,68 @@ const ORDRE_OPERATIONS = [
   'tint',
   'tronc',
 ];
+
+// ---------- perçage
+//
+// Trou demandé par le profil intérieur. foret : le plus gros foret de la liste qui convient (0,4 mm de
+// moins que le trou), ou le foret exact pour un petit trou droit. seul : le perçage suffit, sans alésage.
+// diametre : le foret qu'il faudrait si la liste n'en a pas.
+function trouDuProfil(contour, outils) {
+  const segs = contour.turn.filter(s => coteDuSegment(contour, s) === 'int'),
+    rayon = Math.min(...segs.flatMap(s => polyligne([s]).map(p => p.x)).filter(x => x > 0.01)),
+    forets = outils
+      .filter(t => t.k === 'foret' && ['hss', 'carb', 'plaq'].includes(t.ft))
+      .sort((a, b) => !!a.nm - !!b.nm || b.dia - a.dia),
+    droit =
+      rayon <= 6 &&
+      segs.every(s => s.t === 'l' && Math.abs(s.p0.x - rayon) < 1e-6 && Math.abs(s.p1.x - rayon) < 1e-6) &&
+      ![...contour.G, ...contour.N, ...contour.T].some(q => q.sd === 'int'),
+    exact = droit && forets.find(t => Math.abs(t.dia / 2 - rayon) < 0.01),
+    ebauche = forets.find(t => t.dia / 2 <= rayon - 0.2 + 1e-9),
+    seul = !!exact || (droit && !ebauche);
+  return {
+    seul,
+    foret: seul ? exact || null : ebauche || null,
+    diametre: seul ? Math.round(2 * rayon * 100) / 100 : Math.max(0.5, Math.floor((2 * rayon - 0.4) * 2 + 1e-6) / 2),
+  };
+}
+
+// Profil qui part d'un Ø sur la face (X5 Z0) sans passer par le trou : l'appli ne peut pas deviner
+// qu'il y a un trou. Rend le même profil en partant du fond du trou, { dep, el, diametre, z }, ou null.
+// Accepte le tour complet (monter, reculer, descendre, revenir vers la face) ou le profil resté ouvert.
+function trouOublie(piece, contour) {
+  const raw = contour.raw || [],
+    a = raw[0];
+  if (!a || contour.E.length || !(a.p0.x > 0.01) || 2 * a.p0.x <= (piece.brut.d0 || 0) + 1e-6) return null;
+  const vertical = s => s.t === 'l' && Math.abs(s.p0.z - s.p1.z) < 1e-6;
+  if (!vertical(a) || a.p1.x < a.p0.x || Math.abs(a.p0.z - contour.zf) > 1e-6) return null;
+  const versFace = s => s.p1.z > s.p0.z + 1e-6;
+  let n = raw.length;
+  while (n > 1 && versFace(raw[n - 1])) n--;
+  const avant = raw.slice(0, n),
+    retour = raw.slice(n),
+    fin = avant[n - 1].p1;
+  if (avant.some(versFace) || fin.z > a.p0.z - 0.01) return null;
+  if (retour.length) {
+    // le tour doit finir au point de départ, sans chanfrein au fond du trou
+    const arrivee = retour[retour.length - 1].p1,
+      r0 = retour[0].i,
+      dernier = avant[n - 1].i;
+    if (Math.abs(arrivee.x - a.p0.x) > 0.01 || Math.abs(arrivee.z - a.p0.z) > 0.01 || r0 !== dernier + 1) return null;
+    const suite = piece.el.slice(r0).map(e => ({ ...e }));
+    for (const s of retour) Object.assign(suite[s.i - r0], { x: 2 * s.p1.x, z: -s.p1.z || 0, lg: null });
+    for (const e of suite) if ('lr'.includes(e.t)) delete e.x;
+    return { dep: { x: 2 * fin.x, z: -fin.z }, el: [...suite, ...piece.el.slice(0, r0)], diametre: 2 * a.p0.x, z: fin.z };
+  }
+  // resté ouvert : le trou va tout droit jusqu'au bout de la pièce
+  if (vertical(avant[n - 1]) && Math.abs(fin.x - a.p0.x) > 0.01) return null;
+  return {
+    dep: { x: 2 * a.p0.x, z: -fin.z },
+    el: [{ t: 'r', z: -a.p0.z || 0 }, ...piece.el],
+    diametre: 2 * a.p0.x,
+    z: fin.z,
+  };
+}
 
 // ---------- bout de la pièce côté mandrin
 //

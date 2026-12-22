@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 1.30.0 (22/12/2026) : coupe inclinée au tronçonnage, pièces percées
+- Outils > Gorge, tronçonnage : « Angle de coupe » et « Pointe la plus longue » (côté pièce ou côté barre). Le dessin, la simulation, le chanfrein arrière et les contrôles en tiennent compte. Vide ou 0 : coupe droite, comme avant.
+- Profil parti de la face d'une pièce percée (X5 Z0, monter, reculer, descendre, revenir) : l'appli propose de compter le trou et remet le profil dans l'ordre.
+- Corrigé : « Automatique » prenait un foret plus gros que le trou quand aucun ne convenait. Il dit maintenant quel foret il manque, avec un bouton pour l'ajouter.
+- Petit trou droit (Ø12 ou moins) avec un foret au Ø exact : perçage seul, sans alésage.
+- Vérification complète des réglages d'outils avec la V22 : tous les champs de la V22 sont présents.
+
 ## 1.29.0 (22/12/2026) : gorge de filetage normée
 - Profil > Filetage : bouton « Ajouter la gorge DIN 76 » (forme A, filetages extérieurs, pas de 0,5 à 6). Le Ø du fond, la largeur et le rayon viennent du tableau de la norme selon le pas, et le filetage s'arrête au bord de la gorge.
 - « Automatique » finit aussi le chanfrein ou le rayon au bord d'une zone reprise par un autre outil (exemple : derrière un épaulement, avec un outil à gauche).

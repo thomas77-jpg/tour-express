@@ -99,7 +99,7 @@ const toucheProfil = (t, nom, fonction) =>
 
 function pageProfil() {
   const T = toucheProfil;
-  return `${bandeElements()}<div class="keys">
+  return `${bandeElements()}${htmlTrouOublie()}<div class="keys">
 ${T('ul', 'Cône haut gauche')}${T('u', 'Monter')}${T('ur', 'Cône haut droite')}${T('C', 'Chanfrein', 1)}${T('R', 'Rayon', 1)}
 ${T('l', 'Vers le mandrin')}${T('A', 'Arc')}${T('r', 'Vers la face')}${T('T', 'Filetage', 1)}${T('G', 'Gorge', 1)}
 ${T('dl', 'Cône bas gauche')}${T('d', 'Descendre')}${T('dr', 'Cône bas droite')}${T('N', 'Piquage', 1)}${T('P', 'Point', 1)}</div>
@@ -194,11 +194,12 @@ function dessinOutil(t, W = 52) {
     ]);
   } else if (t.k === 'gorge') {
     const face = t.cote === 'face',
-      g = [[0, -7], [0, 7], [14, 6], [14, 9], [46, 9], [46, -9], [14, -9], [14, -6]],
+      [ga, dr] = coinsCoupe(t, 14),
+      g = [[ga, -7], [dr, 7], [14, 6], [14, 9], [46, 9], [46, -9], [14, -9], [14, -6]],
       tourner = p => (face ? p.map(([a, b]) => [b, a]) : p);
     dessin = cadrer([
       { p: tourner(g), c: OR, bord: BORD, trait: 1.6 },
-      { p: tourner([[2, -4.5], [2, 4.5], [12, 4], [12, -4]]), c: OR_CLAIR },
+      { p: tourner([[ga + 2, -4.5], [dr + 2, 4.5], [12, 4], [12, -4]]), c: OR_CLAIR },
       { p: tourner([[32, 0]]), rond: 4, c: '#fff' },
     ]);
   } else if (t.k === 'filet') {
@@ -268,6 +269,10 @@ function ficheOutil(t) {
       t.cote === 'int' ? champNombre(k + '.dmin', 'Ø mini de la barre', 'mm', 'pas de contrôle') : '',
     );
   if (t.k === 'gorge' || t.k === 'degag') champs.push(champNombre(k + '.w', 'Largeur'));
+  if (t.k === 'gorge' && t.cote !== 'face') {
+    champs.push(champNombre(k + '.ang', 'Angle de coupe', '°', '0 = droit'));
+    if (t.ang > 0) champs.push(champListe(k + '.pointe', 'Pointe la plus longue', [['p', 'Côté pièce'], ['b', 'Côté barre']], t.pointe || 'p'));
+  }
   if (t.k === 'foret')
     champs.push(
       champListe(k + '.ft', 'Genre', Object.entries(FORETS).map(([a, b]) => [a, b[0]])),
@@ -363,7 +368,7 @@ function pageUsinage() {
     pret = !contour.E.length && contour.turn.length > 0;
   return `<div class="titre"><h2>${icone('ops')}Usinage</h2><button class="auto" data-a="auto" ${pret && !travail ? '' : 'disabled'}>${ETINCELLE}Automatique</button></div>
 ${!pret ? '<p class="mal">Termine d\'abord le profil.</p>' : !piece.ops.length ? "<p>La gamme est vide. « Automatique » la remplit d'après le profil, ou ajoute tes opérations une par une.</p>" : manquants.length ? `<p class="alerte">Pas encore prévu : ${manquants.join(', ').toLowerCase()}.</p>` : ''}
-${htmlOutilsChanges()}${htmlTravail()}${htmlBilan()}
+${htmlOutilsChanges()}${htmlTrouOublie()}${htmlTravail()}${htmlBilan()}
 ${regrouperEnUnites(piece.ops).map(carteUsinage).join('')}
 <div class="row"><button data-a="aj">${icone('plus')}Ajouter une opération</button>${piece.ops.length ? `<button class="pri" data-a="optimiser" ${travail || codeBloque() || controle.E.length ? 'disabled' : ''}>${icone('baguette')}Optimiser</button>` : ''}</div>
 ${piece.ops.length ? champCase('vite', 'Rouler plus vite à vide') + '<p class="hint">Même trajectoire, vitesse plus grande seulement là où l\'outil est loin de la matière.</p>' : ''}

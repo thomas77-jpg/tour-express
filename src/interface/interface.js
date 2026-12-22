@@ -402,6 +402,15 @@ document.addEventListener('click', e => {
     toutAfficher();
     const f = document.querySelector(`[data-n="el.${elementChoisi - 1}.v${angleGorge}"]`);
     if (f) f.focus();
+  } else if (a === 'trou') {
+    const q = trouOublie(piece, contour);
+    if (q) {
+      memoriser();
+      piece.dep = q.dep;
+      piece.el = q.el.map(e => (e.id ? e : { ...e, id: nouvelIdElement() }));
+      elementChoisi = 1;
+      toutAfficher();
+    }
   } else if (a === 'din76') {
     const i = elementChoisi - 1,
       id = piece.el[i].id,

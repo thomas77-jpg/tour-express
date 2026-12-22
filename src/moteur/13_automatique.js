@@ -143,7 +143,9 @@ function elargirReprise(essai, outils, id, outil, valeur) {
 // Bouton « Automatique ». Rend { ops, ajouts, reprises, manques } :
 // - ajouts : noms des opérations ajoutées ; reprises : outils ajoutés pour la matière restante ;
 // - manques : [{ nom, raison, outil (à créer), id (outil existant à monter) }].
-function* gammeComplete(piece0, outils) {
+function* gammeComplete(pieceRecue, outils) {
+  const piece0 = { ...pieceRecue, ops: (pieceRecue.ops || []).map(o => ({ ...o })) },
+    sansOutil = piece0.ops.filter(o => !outils.some(t => t.id === o.tool)); // un outil ajouté depuis peut leur convenir
   const contour = construireContour(piece0),
     montes = outils.filter(t => !t.nm),
     bilan = { ops: piece0.ops, ajouts: [], reprises: [], manques: [] };
@@ -151,10 +153,16 @@ function* gammeComplete(piece0, outils) {
   const parPreference = [...montes, ...outils.filter(t => t.nm)];
   let piece = { ...piece0, ops: ajouterManquantes(piece0, contour, parPreference) };
   bilan.ops = piece.ops;
-  bilan.ajouts = piece.ops.filter(o => !piece0.ops.includes(o)).map(o => OPERATIONS[o.k][0]);
+  bilan.ajouts = piece.ops
+    .filter(o => !piece0.ops.includes(o) || (sansOutil.includes(o) && outils.some(t => t.id === o.tool)))
+    .map(o => OPERATIONS[o.k][0]);
   for (const o of piece.ops) {
     const t = outils.find(q => q.id === o.tool);
-    if (!t || !outilCompatible(o, t)) bilan.manques.push({ nom: nomOutilDemande(o.k), raison: 'pour : ' + OPERATIONS[o.k][0].toLowerCase() });
+    if (o.k === 'perc' && !t && contour.turn.some(s => coteDuSegment(contour, s) === 'int')) {
+      const dia = trouDuProfil(contour, outils).diametre,
+        nom = 'Foret HSS Ø' + formatNombre(dia);
+      bilan.manques.push({ nom, raison: 'pour le perçage', outil: { k: 'foret', cote: 'axe', nom, m: 3, ft: 'hss', dia, pt: 118 } });
+    } else if (!t || !outilCompatible(o, t)) bilan.manques.push({ nom: nomOutilDemande(o.k), raison: 'pour : ' + OPERATIONS[o.k][0].toLowerCase() });
     else if (t.nm && !bilan.manques.some(m => m.id === t.id)) bilan.manques.push({ id: t.id, nom: t.nom, raison: 'pour : ' + OPERATIONS[o.k][0].toLowerCase() });
   }
   yield 'Mesure du brut restant…';

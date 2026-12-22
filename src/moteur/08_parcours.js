@@ -200,6 +200,8 @@ function genererParcours(piece, outils) {
       erreur(nom + ' : choisis un outil');
       continue;
     }
+    if (GORGES[operation.k] && penteTronc(outil))
+      alerte(nom + ' : ' + outil.nom + " a une coupe inclinée, le fond de la gorge ne sera pas plat. Prends un outil droit.");
     const cond = conditionsOperation(piece, operation, outil),
       mouvements = [],
       resultat = {
@@ -2542,6 +2544,8 @@ function genererParcours(piece, outils) {
         continue;
       }
       const h = rayonTrouA(zFinExt - w - 0.1);
+      if (outil.pointe === 'b' && penteTronc(outil) && !(h > 0))
+        alerte("Tronçonnage : la pointe de l'outil est côté barre, il restera un téton sur la pièce.");
       deplacer(0, xSecurite, zFaceActuelle + GARDE_Z);
       deplacer(0, null, zFinExt - w);
       {
@@ -2570,13 +2574,15 @@ function genererParcours(piece, outils) {
             bas = bout.arriere[bout.arriere.length - 1].p1,
             sens = directionAuBout(premier, 0),
             entree = ajouter(premier.p0, sens, -0.7),
-            fond = Math.max(xe, bas.x - 0.5);
+            // le chanfrein est fait par le coin côté pièce : s'il est le plus court, l'outil descend d'autant
+            dx = outil.pointe === 'b' ? -penteTronc(outil) : 0,
+            fond = Math.max(xe, bas.x + dx - 0.5);
           plonger(xs, fond);
-          const xLibre = Math.min(rayonBrut, Math.max(xs, entree.x));
+          const xLibre = Math.min(rayonBrut, Math.max(xs, entree.x + dx));
           deplacer(1, xLibre, null, { f: 0.3 });
           deplacer(1, null, entree.z - w, { f: 0.3 });
-          deplacer(1, entree.x, null);
-          for (const seg of bout.arriere) for (const p of pointsDuSegment(seg)) deplacer(1, p.x, p.z - w);
+          deplacer(1, entree.x + dx, null);
+          for (const seg of bout.arriere) for (const p of pointsDuSegment(seg)) deplacer(1, p.x + dx, p.z - w);
           deplacer(1, fond, null);
           plonger(fond, xe);
         } else plonger(xs, xe);

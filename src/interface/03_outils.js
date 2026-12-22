@@ -176,12 +176,18 @@ const nouvelIdOutil = (L = []) =>
     ...donnees.p.flatMap(p => (p.ops || []).map(o => +o.tool || 0)),
   );
 
+// Retrait des deux coins d'un outil à tronçonner incliné, pour les dessins : [côté mandrin, côté pointe].
+const coinsCoupe = (t, largeur) => {
+  const pente = penteTronc(t) ? (largeur * penteTronc(t)) / t.w : 0;
+  return t.pointe === 'b' ? [0, pente] : [pente, 0];
+};
+
 // petit dessin de l'outil, oriente comme sur la machine : mandrin a gauche, pointe a droite
 const descriptionOutil = t =>
   t.k === 'tour'
     ? `${estOutilAGauche(t) ? '→ ' : ''}${t.plq} · R${nombreTexte(t.r)} · plonge ${nombreTexte(Math.max(0, anglePlongee(t) - (t.marge ?? 2)))}°`
     : t.k === 'gorge'
-      ? `largeur ${nombreTexte(t.w)}`
+      ? `largeur ${nombreTexte(t.w)}${penteTronc(t) ? `, coupe à ${nombreTexte(t.ang)}°` : ''}`
       : t.k === 'foret'
         ? `${FORETS[t.ft][0]} Ø${nombreTexte(t.dia)}`
         : t.k === 'degag'

@@ -306,7 +306,7 @@ function htmlPoints(o, i) {
 const operationsManquantes = () =>
   contour.E.length || !contour.turn.length
     ? []
-    : gammeAutomatique(piece, contour, outilsParPreference()).filter(o => !piece.ops.some(q => q.k === o.k));
+    : gammeAutomatique({ ...piece, ops: piece.ops.map(o => ({ ...o })) }, contour, outilsParPreference()).filter(o => !piece.ops.some(q => q.k === o.k));
 
 const nomsManquants = () => operationsManquantes().map(o => OPERATIONS[o.k][0]);
 

@@ -179,6 +179,13 @@ const htmlErreursElement = i =>
     .map(q => `<p style="color:var(--bad);margin:8px 0 0;font-weight:600">${echapper(q.m)}</p>`)
     .join('');
 
+// Profil parti de la face d'une pièce percée : propose de le faire partir du fond du trou.
+function htmlTrouOublie() {
+  const q = trouOublie(piece, contour);
+  if (!q) return '';
+  return `<div class="alerte trou"><b>Ta pièce est percée à Ø${nombreTexte(q.diametre)} ?</b><p>Le profil part de la face, alors le trou n'est pas compté. Il faut partir du fond du trou (X${nombreTexte(q.dep.x)} ${texteZ(q.dep.z)}) et revenir vers la face. Je peux le remettre dans cet ordre, les cotes ne changent pas.</p><button data-a="trou">Compter le trou</button></div>`;
+}
+
 // Sous un filetage extérieur : bouton qui pose la gorge de dégagement normée au bout du filet.
 function htmlGorgeDin76(i) {
   const filet = contour.T.find(t => t.i === i),

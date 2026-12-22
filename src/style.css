@@ -49,6 +49,8 @@ p { margin: 0 0 12px; color: var(--mut); }
 p b { color: var(--ink); }
 .hint { font-size: 14px; }
 .mal { color: var(--bad) !important; font-weight: 600; }
+.alerte.trou { margin: 10px 0; }
+.alerte.trou p { margin: 6px 0 10px; font-weight: 400; }
 .alerte { color: var(--warn); background: var(--warnbg); border-radius: 10px; padding: 10px 12px; font-weight: 600; font-size: 15px; }
 label { display: block; font-size: 14px; color: var(--mut); font-weight: 600; }
 label input, label select { margin-top: 4px; color: var(--ink); font-size: 17px; font-weight: 600; }

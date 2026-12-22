@@ -288,10 +288,12 @@ function formeOutil(op) {
         cx: 0,
         cz: 0,
       };
+    const pente = signe * penteTronc(outil),
+      longPiece = outil.pointe !== 'b';
     return {
       pts: [
-        { x: 0, z: 0 },
-        { x: 0, z: w },
+        { x: longPiece ? pente : 0, z: 0 },
+        { x: longPiece ? 0 : pente, z: w },
         { x: signe * h, z: w },
         { x: signe * h, z: 0 },
       ],

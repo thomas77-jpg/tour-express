@@ -25,7 +25,10 @@ function dessinPorteOutil(t, W = 92, H = 76) {
     if (t.k === 'tour') plaquette = contourPlaquette(t).map(([a, b]) => [a * 0.62, b * 0.62]);
     else if (t.k === 'filet') plaquette = [[0, 0], [22, 12], [22, -12]];
     else if (t.k === 'degag') plaquette = [[-2, 2], [2, -2], [18, 14], [14, 18]];
-    else plaquette = [[0, -4], [0, 4], [20, 4], [20, -4]];
+    else {
+      const [ga, dr] = coinsCoupe(t, 8);
+      plaquette = [[ga, -4], [dr, 4], [20, 4], [20, -4]];
+    }
     if (t.k === 'gorge' && t.cote === 'face') {
       poly([[-13, 12], [13, 12], [13, 80], [-13, 80]], CORPS);
       plaquette = plaquette.map(([a, b]) => [b, a]);
