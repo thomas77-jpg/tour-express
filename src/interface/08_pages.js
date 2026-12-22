@@ -390,6 +390,10 @@ function descriptionUsinage(o) {
       return filets('ext');
     case 'tint':
       return filets('int');
+    case 'dext': {
+      const g = parcours && parcours.ops.find(x => x.o === o);
+      return g && g.zones ? 'Brut restant ' + g.zones.map(z => 'Z' + n(Math.round(z.droite * 10) / 10) + ' à Z' + n(Math.round(z.gauche * 10) / 10)).join(', ') : 'Brut restant derrière un épaulement';
+    }
     case 'tronc':
       return 'Coupe à Z-' + n(Math.max(...contour.raw.flatMap(s => [-s.p0.z, -s.p1.z])));
   }
@@ -450,7 +454,7 @@ ${champs.join('')}<p class="hint">En gris : valeur automatique.</p>
 const FAMILLES = [
   ['Tournage', ['face', 'rext', 'rint', 'fext', 'fint']],
   ['Perçage', ['perc']],
-  ['Gorges et dégagements', ['gext', 'gint', 'gface', 'neck', 'ninn']],
+  ['Gorges et dégagements', ['gext', 'gint', 'gface', 'neck', 'ninn', 'dext']],
   ['Filetage', ['text', 'tint']],
   ['Fin', ['tronc']],
 ];

@@ -308,6 +308,10 @@ body.fiche-ouverte { overflow: hidden; }
 .bilan small { display: block; color: var(--mut); font-size: 14px; }
 .manque { background: var(--warnbg); color: var(--warn); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
 .manque small { color: var(--warn); }
+.choix > small { display: block; margin-bottom: 4px; }
+.choix button { min-height: 56px; border-radius: 12px; line-height: 1.25; }
+.choix button.pri { color: #fff; }
+.choix button small { display: block; font-weight: 500; color: inherit; opacity: 0.85; }
 .manque button { margin-top: 8px; width: 100%; color: var(--ink); }
 .avant-apres { display: flex; align-items: center; gap: 8px; font-size: 18px; margin-bottom: 8px; white-space: nowrap; }
 .avant-apres span { color: var(--mut); }

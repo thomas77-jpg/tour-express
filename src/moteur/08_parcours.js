@@ -2542,6 +2542,69 @@ function genererParcours(piece, outils) {
         deplacer(0, bx, null);
       }
       deplacer(0, null, zFaceActuelle + GARDE_Z);
+    // ===== REPRISE ARRIÈRE : brut laissé derrière un épaulement, avec un outil à gorge ou à tronçonner
+    } else if (operation.k === 'dext') {
+      resultat.w = outil.w;
+      if (!(outil.w > 0)) {
+        erreur(nom + " : largeur d'outil manquante");
+        continue;
+      }
+      if (!profilExt.length) {
+        erreur(nom + ' : il faut un profil extérieur');
+        continue;
+      }
+      const surface = matiereRestante(false, rayonBrut),
+        // hauteur de matière à ce Z, sans oublier la barre au-delà de la partie tournée
+        reste = z => (z < zFinExtTronc - 1e-6 ? rayonBrut : surface[indiceDeZ(z)]),
+        zones = trajetReprise(profilExt, outil, reste, zFinExtTronc);
+      resultat.zones = zones;
+      if (!zones.length) {
+        alerte(nom + ' : rien à reprendre, il ne reste pas de brut derrière un épaulement.');
+        continue;
+      }
+      const pas = Math.max(0.05, cond.pas || 1),
+        rec = Math.max(0.05, cond.rec || 0.2);
+      deplacer(0, xSecurite, zFaceActuelle + GARDE_Z);
+      for (const zone of zones) {
+        if (zone.bloque) {
+          alerte(nom + " : l'outil de " + formatNombre(outil.w) + " mm n'a pas la place vers Z" + formatNombre(Math.round(zone.droite * 10) / 10) + '.', { pt: { x: zone.haut, z: zone.droite } });
+          continue;
+        }
+        const enHaut = Math.min(xSecurite, zone.haut + 0.5),
+          aller = z => {
+            if (position.x < enHaut) deplacer(0, enHaut, null);
+            deplacer(0, null, z);
+            deplacer(0, enHaut, null);
+          };
+        for (const p of zone.plongees) {
+          aller(p.z);
+          const cy = operation.cy || (zone.haut - p.x > pas ? 'brise' : 'direct');
+          let y = zone.haut;
+          if (cy === 'direct') deplacer(1, p.x, null);
+          else
+            while (y > p.x + 1e-6) {
+              y = Math.max(p.x, y - pas);
+              if (y - p.x < 0.1) y = p.x;
+              deplacer(1, y, null);
+              if (y > p.x + 1e-6) {
+                if (cy === 'debour') deplacer(0, enHaut, null);
+                deplacer(0, y + rec, null);
+              }
+            }
+          deplacer(0, enHaut, null);
+        }
+        aller(zone.finition[0].z);
+        zone.finition.forEach(p => deplacer(1, p.x, p.z));
+        const fin = position;
+        deplacer(1, fin.x + 0.3, fin.z + 0.1, { f: 0.3 });
+        deplacer(0, enHaut, null);
+        for (let i = 0; i < nbIndices; i++) {
+          const z = zDeIndice(i);
+          if (z <= zone.droite + 0.05 && z >= fin.z) surface[i] = Math.min(surface[i], Math.max(hauteurProfil(profilExt, z), z < fin.z + outil.w ? fin.x + hauteurArete(outil)(z - fin.z) : -1e9));
+        }
+      }
+      deplacer(0, xSecurite, null);
+      deplacer(0, null, zFaceActuelle + GARDE_Z);
     // ===== TRONÇONNAGE
     } else if (operation.k === 'tronc') {
       const w = outil.w;

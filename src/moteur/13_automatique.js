@@ -199,12 +199,14 @@ function* gammeComplete(pieceRecue, outils) {
   let mesure = mesurerRestes(piece, outils);
   if (mesure.erreur) return bilan;
 
+  // une reprise arrière est déjà dans la gamme et suffit : inutile de reproposer une ébauche à gauche
+  const dejaRepris = piece.ops.some(o => o.k === 'dext') && !((mesure.finition.ext || 0) > SEUIL_FINITION);
   const dejaConseille = new Set();
   for (const c of COTES_RESIDUEL)
     for (const [type, seuil, cle] of [[c.ebauche, SEUIL_EBAUCHE, 'ebauche'], [c.finition, SEUIL_FINITION, 'finition']]) {
       const valeur = m => m[cle][c.cote] || 0,
         zones = m => m[cle === 'ebauche' ? 'zEbauche' : 'zFinition'][c.cote] || [];
-      if (!piece.ops.some(o => o.k === type)) continue;
+      if (!piece.ops.some(o => o.k === type) || (c.cote === 'ext' && dejaRepris)) continue;
       // au plus deux outils de reprise par type d'opération
       for (let tour = 0; tour < 2 && valeur(mesure) > seuil; tour++) {
         const pris = new Set(piece.ops.filter(o => o.k === type).map(o => o.tool)),
@@ -249,20 +251,47 @@ function* gammeComplete(pieceRecue, outils) {
       const raison = 'pour le brut restant en ' + (cle === 'ebauche' ? 'ébauche' : 'finition') + ', vers ' + etendueZ(zones(mesure));
       if (!mieux) {
         // la finition répéterait le même message que l'ébauche
-        if (!dejaConseille.has(c.cote)) bilan.manques.push({ nom: 'Aucune plaquette ne passe', raison: raison + ' : fais cette zone en gorge', aucun: true });
+        if (!dejaConseille.has(c.cote)) bilan.manques.push({ nom: 'Aucune plaquette ne passe', raison: raison + ' : fais cette zone en gorge', aucun: true, reste: c.cote });
       } else {
         const cleConseil = mieux.outil.conseil ? mieux.outil.nom : mieux.outil.id,
           connu = bilan.manques.find(m => m.cle === cleConseil);
         if (connu) connu.raison = connu.raison.replace('en ébauche', 'en ébauche et en finition');
         else {
           const { conseil, ...outil } = mieux.outil;
-          bilan.manques.push({ cle: cleConseil, nom: outil.nom, raison, ...(conseil ? { outil } : { id: outil.id }) });
+          bilan.manques.push({ cle: cleConseil, nom: outil.nom, raison, reste: c.cote, ...(conseil ? { outil } : { id: outil.id }) });
         }
       }
       dejaConseille.add(c.cote);
     }
   bilan.ops = piece.ops;
+  if ((mesure.finition.ext || 0) > SEUIL_FINITION) {
+    const choix = yield* chercherRepriseGorge(piece, outils, mesure);
+    if (choix) bilan.gorge = choix;
+  }
   return bilan;
+}
+
+// Brut laissé derrière un épaulement : un outil à gorge ou à tronçonner de la tourelle peut-il le finir ?
+// Rend { outil, ops, temps, z } pour le meilleur, ou null. Rien n'est ajouté tout seul : c'est l'utilisateur qui choisit.
+function* chercherRepriseGorge(piece, outils, mesure) {
+  const avant = calculerProgramme(piece, outils, 'haas');
+  if (avant.erreurs.length) return null;
+  const base = piece.ops.filter(o => o.k !== 'dext'),
+    rang = base.findIndex(o => o.k === 'tronc'),
+    essais = [];
+  for (const t of outils.filter(t => !t.nm && outilCompatible({ k: 'dext' }, t))) {
+    yield 'Brut restant : essai de T' + t.t + ' ' + t.nom + '…';
+    const op = { id: nouvelIdOp(), k: 'dext', tool: t.id, c: {} },
+      ops = rang < 0 ? [...base, op] : [...base.slice(0, rang), op, ...base.slice(rang)],
+      m = mesurerRestes({ ...piece, ops }, outils);
+    if (m.erreur || !((m.finition.ext || 0) < mesure.finition.ext * 0.5)) continue;
+    const c = calculerProgramme({ ...piece, ops }, outils, 'haas');
+    if (c.erreurs.length || c.controle.E.length) continue;
+    essais.push({ outil: t, ops, reste: m.finition.ext || 0, temps: tempsTotal(c.controle) - tempsTotal(avant.controle) });
+  }
+  // d'abord ce qui finit le mieux, puis le plus rapide (un outil déjà monté pour tronçonner évite un changement)
+  essais.sort((a, b) => (Math.abs(a.reste - b.reste) > SEUIL_FINITION ? a.reste - b.reste : a.temps - b.temps));
+  return essais[0] ? { ...essais[0], z: etendueZ(mesure.zFinition.ext || [0]), complet: essais[0].reste <= SEUIL_FINITION } : null;
 }
 
 const nomPlaquette = (q, cote) => 'Outil ' + cote + (q.sens === 'g' ? ' à gauche ' : ' à droite ') + q.plq + ' R' + formatNombre(q.r);

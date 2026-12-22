@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.33.0 (22/12/2026) : brut derrière un épaulement, avec l'outil à tronçonner
+- « Automatique » : s'il reste du brut derrière un épaulement, l'appli propose de le finir avec un outil à gorge ou à tronçonner de la tourelle, d'ajouter un outil à gauche, ou de laisser comme ça. Rien n'est ajouté sans réponse.
+- Nouvelle opération « Reprise arrière » (Usinage > Ajouter > Gorges et dégagements) : dégrossit par plongées, descend le long de la face arrière, suit le pied (piquage, rayon, chanfrein), puis tire vers le mandrin. Elle tient compte de la largeur et de la coupe inclinée de l'outil.
+- Elle est placée juste avant le tronçonnage, pour ne pas changer d'outil deux fois.
+
 ## 1.32.0 (22/12/2026) : créer un outil avec sa référence
 - Outils > Ajouter un outil : on tape la référence de la plaquette (DNMG 15 06 08) et l'outil se remplit : forme, longueur d'arête, rayon. L'appli montre ce que veut dire chaque morceau du code.
 - Référence du porte-outil, facultative (PDJNR 2525 M15, S25T-SDUCR 11) : angle d'attaque, sens, extérieur ou intérieur, Ø mini de perçage. L'appli prévient si la plaquette et le porte-outil ne vont pas ensemble.

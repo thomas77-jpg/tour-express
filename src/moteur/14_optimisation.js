@@ -17,7 +17,7 @@ const AVANCE_VIDE = 1; // mm/tr, pour les déplacements en biais (un G0 en biais
 const AVANCE_RECUL = 0.3; // mm/tr, ressortie par le chemin déjà coupé ou passage près d'une paroi
 const MARGE_PAROI = 0.2; // mm
 const LONGUEUR_UTILE = 1.5; // en dessous, on ne coupe pas le déplacement en deux
-const CONTRE_LE_BRUT = ['face', 'rext', 'rint', 'tronc'];
+const CONTRE_LE_BRUT = ['face', 'rext', 'rint', 'dext', 'tronc'];
 
 // Forme de l'outil agrandie de la marge tout autour.
 function formeElargie(forme, marge) {
@@ -157,7 +157,7 @@ const changementsOutil = ops => ops.filter((o, i) => i && o.tool !== ops[i - 1].
 // Range les opérations pour rapprocher celles qui utilisent le même outil, sans casser l'ordre du métier :
 // dressage, puis perçages et ébauches, puis finitions, puis gorges, dégagements et filetages, puis tronçonnage.
 function rangerParOutil(ops) {
-  const PHASE = { face: 0, perc: 1, rext: 1, rint: 1, fext: 2, fint: 2, gext: 3, gint: 3, gface: 3, neck: 3, ninn: 3, text: 4, tint: 4, tronc: 5 };
+  const PHASE = { face: 0, perc: 1, rext: 1, rint: 1, fext: 2, fint: 2, gext: 3, gint: 3, gface: 3, neck: 3, ninn: 3, text: 4, tint: 4, dext: 4, tronc: 5 };
   const groupes = regrouperEnUnites(ops).map(u => ({ ops: u.ops, tool: u.ops[u.ops.length - 1].tool, k: u.ops[0].k, phase: PHASE[u.ops[0].k] }));
   // une gamme volontairement dans un autre ordre n'est pas touchée
   if (groupes.some((g, i) => i && g.phase < groupes[i - 1].phase)) return ops;

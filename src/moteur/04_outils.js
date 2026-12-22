@@ -69,6 +69,7 @@ const OPERATIONS = {
   ninn: ['Dégagement intérieur', 'degag', 'int'],
   text: ['Filetage extérieur', 'filet', 'ext'],
   tint: ['Filetage intérieur', 'filet', 'int'],
+  dext: ['Reprise arrière', 'gorge', 'ext'],
   tronc: ['Tronçonnage', 'gorge', 'ext'],
 };
 
@@ -114,7 +115,7 @@ function conditionsParDefaut(piece, operation, outil) {
   if (type === 'fext') return { vc: vcFinition, f: 0.12 };
   if (type === 'fint') return { vc: vcFinition, f: 0.1 };
   if (type === 'face') return { ...dia, ap: 1.5 };
-  if (['gext', 'gint', 'gface'].includes(type))
+  if (['gext', 'gint', 'gface', 'dext'].includes(type))
     return {
       vc: Math.round(vcEbauche * 0.55),
       f: 0.08,
@@ -185,6 +186,11 @@ function outilPourOperation(piece, contour, operation, outils) {
     outils = outils.map(t => (t.nm ? { ...t, nm: false } : t));
   }
   const compatibles = outils.filter(t => outilCompatible(operation, t));
+  // reprise arrière : l'outil qui va tronçonner juste après, pour ne pas changer d'outil
+  if (operation.k === 'dext') {
+    const tronc = (piece.ops || []).find(o => o.k === 'tronc');
+    if (tronc && compatibles.some(t => t.id === tronc.tool)) return tronc.tool;
+  }
   if (operation.k === 'perc') {
     const xs = contour.turn
         .filter(s => coteDuSegment(contour, s) === 'int')

@@ -27,6 +27,7 @@ const FICHIERS = [
   'src/moteur/13_automatique.js',
   'src/moteur/14_optimisation.js',
   'src/moteur/15_references.js',
+  'src/moteur/16_reprise_gorge.js',
   'src/interface/01_etat.js',
   'src/interface/02_profil.js',
   'src/interface/03_outils.js',

@@ -129,7 +129,7 @@ function htmlAssistant(o, i) {
         ),
       )
       .join('')}${
-      GORGES[o.k] || o.k === 'tronc'
+      GORGES[o.k] || o.k === 'tronc' || o.k === 'dext'
         ? (o.tr === 'fin'
             ? ''
             : champListe(k + '.cy', 'Plongée', [
@@ -138,7 +138,7 @@ function htmlAssistant(o, i) {
                 ['brise', 'brise-copeaux'],
                 ['debour', 'débourrage complet'],
               ])) +
-          (o.k === 'tronc' ? '' : champNombre(k + '.c.tmp', 'Temporisation au fond', 'tours', 'aucune'))
+          (o.k === 'tronc' || o.k === 'dext' ? '' : champNombre(k + '.c.tmp', 'Temporisation au fond', 'tours', 'aucune'))
         : ''
     }${o.k === 'text' || o.k === 'tint' ? champsFiletage(o, k) : ''}${
       o.k === 'rext' || o.k === 'rint'

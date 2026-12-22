@@ -55,6 +55,7 @@ src/moteur/                 les calculs (aucun affichage), dans l'ordre de charg
   13_automatique.js           gamme automatique, brut restant, outil manquant
   14_optimisation.js          bouton Optimiser, vitesse à vide
   15_references.js            lecture des références de plaquettes et de porte-outils
+  16_reprise_gorge.js         reprise du brut derrière un épaulement avec un outil à gorge ou à tronçonner
 src/interface/              les écrans, dans l'ordre de chargement :
   01_etat.js                  variables communes, sauvegarde, champs de saisie
   02_profil.js                saisie des éléments du profil

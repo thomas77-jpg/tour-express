@@ -129,6 +129,7 @@ const ORDRE_OPERATIONS = [
   'ninn',
   'text',
   'tint',
+  'dext',
   'tronc',
 ];
 
