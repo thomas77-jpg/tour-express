@@ -2599,10 +2599,14 @@ function genererParcours(piece, outils) {
             deplacer(0, null, z);
             deplacer(0, enHaut, null);
           };
+        // d'une zone à l'autre, on passe au-dessus de toute la pièce
+        if (zone !== zones[0]) deplacer(0, xSecurite, null);
         for (const p of zone.plongees) {
           aller(p.z);
-          const cy = operation.cy || (zone.haut - p.x > pas ? 'brise' : 'direct');
-          let y = zone.haut;
+          // descente rapide jusqu'à 0,5 mm de la matière, puis plongée
+          let y = Math.min(enHaut, p.haut);
+          deplacer(0, y, null);
+          const cy = operation.cy || (y - p.x > pas ? 'brise' : 'direct');
           if (cy === 'direct') deplacer(1, p.x, null);
           else
             while (y > p.x + 1e-6) {
@@ -2617,9 +2621,10 @@ function genererParcours(piece, outils) {
           deplacer(0, enHaut, null);
         }
         aller(zone.finition[0].z);
+        deplacer(0, Math.min(enHaut, zone.finition[0].x + 0.2), null);
         zone.finition.forEach(p => deplacer(1, p.x, p.z));
         const fin = position;
-        deplacer(1, fin.x + 0.3, fin.z + 0.1, { f: 0.3 });
+        deplacer(1, fin.x + 0.3, fin.z + zone.degage, { f: 0.3 });
         deplacer(0, enHaut, null);
         for (let i = 0; i < nbIndices; i++) {
           const z = zDeIndice(i);

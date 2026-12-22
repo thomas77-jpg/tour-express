@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 1.36.1 (22/12/2026) : gorge entre deux épaulements
+Sans reprise arrière, le code G ne change pas.
+- « Automatique » propose maintenant l'outil à tronçonner ou à gorge déjà monté pour une gorge fermée. Avant, si l'épaulement côté mandrin était plus gros que l'autre (gorge Ø20 entre Ø40 et Ø45), le retrait rapide de la reprise redescendait trop bas et touchait cet épaulement. Le contrôle voyait la collision et la proposition disparaissait sans rien dire.
+- L'outil est proposé même s'il ne peut pas tout finir. L'appli dit combien il restera, où, et pourquoi (coupe inclinée), puis quel outil finirait le coin.
+- Reprise arrière : l'outil passe au-dessus de tout ce qu'il survole, descend en rapide jusqu'à 1 mm au Ø de la matière, et ne va plus dans les petits restes de rayon de bec au pied d'un épaulement qui monte. Le décollement final ne frotte plus la paroi.
+- « Fais cette zone avec une gorge » ne s'affiche plus quand une reprise arrière est dans la gamme.
+
 ## 1.36.0 (22/12/2026) : pièces envoyées par Plan Express
 Le code G ne change pas : même calcul, mêmes programmes.
 - Plan Express, l'appli qui lit un plan en photo, peut ouvrir Tour Express avec la pièce dedans : nom, profil et matière. Elle s'ajoute à la bibliothèque et s'ouvre sur Brut, à remplir comme d'habitude.

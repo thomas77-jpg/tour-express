@@ -82,8 +82,10 @@ function htmlChoixReste() {
     // l'outil à gauche conseillé : celui de la finition, qui suffit aussi pour un petit reste
     i = manques.map(m => m.reste === 'ext' && !m.aucun).lastIndexOf(true),
     m = manques[i];
+  const r = gorge.restera;
   return `<div class="manque choix"><b>Il reste du brut derrière l'épaulement</b><small>${gorge.z}. La plaquette ne peut pas y descendre.</small>
-<button class="pri" data-a="repriseGorge"><span>Le finir avec T${gorge.outil.t}<small>${echapper(gorge.outil.nom)}, ${gorge.temps >= 1 ? '+' + dureeTexte(gorge.temps) : 'même temps'}${gorge.complet ? '' : ', il en restera un peu'}</small></span></button>
+${r ? `<small><b>Attention :</b> T${gorge.outil.t} dégage la zone, mais il restera ${r.v >= 0.05 ? formatNombre(Math.round(r.v * 100) / 100) + ' mm' : 'un peu de brut'} dans un coin, vers ${r.z}${gorge.manque ? ', à cause de sa coupe inclinée' : ''}.</small>` : ''}
+<button class="pri" data-a="repriseGorge"><span>${gorge.complet ? 'Le finir' : 'Dégager'} avec T${gorge.outil.t}<small>${echapper(gorge.outil.nom)}, ${gorge.temps >= 1 ? '+' + dureeTexte(gorge.temps) : 'même temps'}</small></span></button>
 ${m ? (m.id !== undefined ? `<button data-a="mon" data-go="1" data-id="${m.id}"><span>Monter un outil à gauche<small>${echapper(m.nom)}</small></span></button>` : `<button data-a="jai" data-v="${i}"><span>J'ai un outil à gauche : l'ajouter<small>${echapper(m.nom.replace('Outil extérieur à gauche ', ''))}</small></span></button>`) : ''}
 <button data-a="fermerBilan">Laisser comme ça</button></div>`;
 }
@@ -138,12 +140,14 @@ function conseilConditions() {
 }
 
 // Une alerte « la plaquette est limitée » n'a plus d'intérêt si un autre outil reprend la zone
-// et qu'il ne reste rien à la fin.
+// et qu'il ne reste rien à la fin. Avec une reprise arrière, « il reste de la matière » dit déjà ce qui n'est pas fini.
 function limiteDejaReprise(message) {
   const info = parcours.inf[message];
-  if (!info || !info.lim || !controle || controle.restes.length) return false;
+  if (!info || !info.lim || !controle) return false;
   const op = piece.ops.find(o => o.id === info.op);
-  return !!op && piece.ops.some(o => (o.k === op.k && o.tool !== op.tool) || (o.k === 'dext' && OPERATIONS[op.k][2] === 'ext'));
+  if (!op) return false;
+  if (OPERATIONS[op.k][2] === 'ext' && piece.ops.some(o => o.k === 'dext')) return true;
+  return !controle.restes.length && piece.ops.some(o => o.k === op.k && o.tool !== op.tool);
 }
 
 document.addEventListener('click', e => {
@@ -184,7 +188,7 @@ document.addEventListener('click', e => {
       gammeAvant: bilan.gammeAvant || piece.ops,
       gorge: null,
       reprises: [...bilan.reprises, { outil, type: 'dext' }],
-      manques: bilan.manques.filter(m => m.reste !== 'ext'),
+      manques: [...bilan.manques.filter(m => m.reste !== 'ext'), ...(bilan.gorge.manque ? [bilan.gorge.manque] : [])],
     };
     piece.ops = ops;
     toutAfficher();

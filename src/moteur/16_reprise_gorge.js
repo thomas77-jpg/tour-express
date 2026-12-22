@@ -52,7 +52,14 @@ function zonesAReprendre(profil, reste, zMini) {
       cur.haut = Math.max(cur.haut, reste(z));
     } else if (cur && cur.gauche - z > 0.4) cur = null;
   }
-  return zones.filter(q => q.droite - q.gauche > 0.15 || q.epais > 0.2);
+  // seulement derrière un épaulement : le profil doit descendre dans la zone. Le petit congé laissé par le
+  // rayon de bec au pied d'un épaulement qui monte ne se reprend pas.
+  const descend = q => {
+    let bas = 1e9;
+    for (let z = q.droite; z >= q.gauche; z -= 0.05) bas = Math.min(bas, hauteurProfil(profil, z));
+    return Math.max(hauteurProfil(profil, q.droite + 0.1), hauteurProfil(profil, q.droite + 0.4)) > bas + 0.15;
+  };
+  return zones.filter(q => (q.droite - q.gauche > 0.15 || q.epais > 0.2) && descend(q));
 }
 
 // Enlève les points inutiles d'un trajet (alignés à 2 microns près).
@@ -79,7 +86,44 @@ function simplifierTrajet(P) {
   return garde.map(i => P[i]);
 }
 
-// Trajet de reprise. Rend { zones: [{ droite, gauche, plongees: [{ z, x, haut }], finition: [{x, z}], haut }] }.
+// Où plonger pour dégrossir, du côté pièce vers le mandrin. Trois règles :
+//   - devant une paroi qui descend ou qui monte, l'outil se met juste à côté (à « laisser » mm) ;
+//   - sur une pente, il avance par petits pas, pour ne pas laisser de grosses marches à la finition ;
+//   - ailleurs, il avance de 0,8 fois sa largeur.
+function positionsPlongees(fond, zDepart, zArret, w, laisser) {
+  const L = [zDepart - laisser];
+  let z = L[0];
+  while (z > zArret) {
+    const x0 = fond(z);
+    let suivant = z - 0.8 * w,
+      reprise = suivant;
+    for (let u = z; u > z - 0.8 * w - laisser; u -= 0.05) {
+      const ici = fond(u),
+        apres = fond(u - 0.05);
+      if (ici - apres > 0.3) {
+        // paroi qui descend : premier Z franchement de l'autre côté
+        suivant = reprise = u - 0.05 - laisser;
+        break;
+      }
+      if (apres - ici > 0.3) {
+        // paroi qui monte : dernière plongée contre elle, puis on repart au-dessus
+        suivant = u + laisser;
+        reprise = u - 0.05 - laisser;
+        break;
+      }
+      if (Math.abs(apres - x0) > 1.5) {
+        suivant = reprise = u - 0.05;
+        break;
+      }
+    }
+    if (suivant < z - 0.1) L.push(suivant);
+    if (reprise < suivant - 1e-9) L.push(reprise);
+    z = Math.min(reprise, z - 0.05);
+  }
+  return L;
+}
+
+// Trajet de reprise. Rend [{ droite, gauche, plongees: [{ z, x, haut }], finition: [{x, z}], haut }].
 // profil : contour extérieur à respecter ; zMini : fin de la partie tournée (au-delà, c'est la barre).
 function trajetReprise(profil, outil, reste, zMini, laisser = 0.1) {
   const w = outil.w,
@@ -102,12 +146,18 @@ function trajetReprise(profil, outil, reste, zMini, laisser = 0.1) {
       for (let s = 0.05; s < w; s += 0.1) e = Math.max(e, reste(z + s) - (fond(z) + arete(s)));
       return e;
     };
-    for (let z = zDepart - laisser; z > zMini; z -= 0.8 * w) {
-      if (z + w < zone.gauche) break;
+    // matière la plus haute sous l'outil, quand son bord gauche va de z0 à z1
+    const sommetSous = (z0, z1) => {
+      let x = 0;
+      for (let z = z0 - 0.3; z < z1 + w + 0.3; z += 0.1) x = Math.max(x, reste(z));
+      return x;
+    };
+    for (const z of positionsPlongees(fond, zDepart, Math.max(zMini, zone.gauche - w), w, laisser)) {
+      if (z <= zMini || z + w < zone.gauche) break;
       if (epaisSous(z) > laisser + 0.25) {
         // le fond est laissé, y compris quand l'outil est décalé de la paroi
-        const x = Math.max(fond(z), fond(Math.min(zDepart, z + laisser) - 1e-6)) + laisser;
-        if (x < haut - 0.05) plongees.push({ z, x });
+        const x = Math.max(fond(z), fond(Math.min(zDepart, z + laisser) - 1e-6), fond(Math.max(zMini, z - laisser + 1e-6))) + laisser;
+        if (x < haut - 0.05) plongees.push({ z, x, haut: sommetSous(z, z) + 0.5 });
       }
     }
     // --- finir : paroi, pied, puis tirer vers le mandrin
@@ -115,8 +165,11 @@ function trajetReprise(profil, outil, reste, zMini, laisser = 0.1) {
     for (const p of profil)
       for (const q of [p.z, p.z - w]) for (const d of [-1e-5, 0, 1e-5]) if (q + d < zDepart && q + d > zFin) reperes.add(q + d);
     for (let z = zDepart; z > zFin; z -= 0.02) reperes.add(z);
-    const brut = [...reperes].sort((a, b) => b - a).map(z => ({ x: fond(z), z })),
-      finition = simplifierTrajet(brut);
+    const brut = [...reperes].sort((a, b) => b - a).map(z => ({ x: fond(z), z }));
+    // gorge entre deux parois : on remonte le long de la paroi côté mandrin, et on s'arrête en haut
+    const mur = brut.findIndex((p, i) => i && p.z < zone.gauche + 0.4 && brut[i - 1].z - p.z < 3e-5 && p.x - brut[i - 1].x > 0.3);
+    if (mur > 0) brut.length = mur + 1;
+    const finition = simplifierTrajet(brut);
     // entrée dans le prolongement : droit le long d'une face, ou dans l'axe d'un chanfrein
     const a = finition[0],
       b = finition[1] || a,
@@ -124,6 +177,16 @@ function trajetReprise(profil, outil, reste, zMini, laisser = 0.1) {
       recul = d.x < -0.3 ? 0.5 / -d.x : 0;
     finition.unshift(recul ? { x: a.x - d.x * recul, z: a.z - d.z * recul } : { x: a.x + 0.5, z: a.z });
     if (a.x < sommet.x - 0.01) finition[0] = { x: sommet.x + 0.5, z: a.z }; // la paroi commence plus haut
-    return { ...zone, plongees, finition, haut: Math.max(haut, finition[0].x) };
+    // hauteur de passage : au-dessus de tout ce que l'outil survole, l'épaulement d'après compris
+    const Z = [...plongees, ...finition].map(p => p.z);
+    // décollement final : 0,1 mm vers la droite, sauf si la paroi est juste là
+    const fin = finition.at(-1),
+      degage = fond(Math.min(zDepart, fin.z + 0.1)) <= fin.x + 0.3 + 1e-6 && fin.z + 0.1 <= zDepart ? 0.1 : 0;
+    // coupe inclinée contre une paroi : le coin court laisse un petit triangle au pied (« coin » : épaisseur et étendue)
+    const pente = penteTronc(outil),
+      descendDroit = finition.some((p, i) => i > 1 && Math.abs(p.z - finition[i - 1].z) < 3e-5 && finition[i - 1].x - p.x > 0.3),
+      zCoin = !(pente > 0.1) ? null : coinDroit ? (mur > 0 ? fin.z : null) : descendDroit ? zDepart : null,
+      coin = zCoin === null ? null : { v: pente, z: [zCoin + w, zCoin] };
+    return { ...zone, plongees, finition, degage, coin, haut: Math.max(haut, sommetSous(Math.min(...Z), Math.max(...Z)) + 0.5, ...finition.map(p => p.x)) };
   });
 }

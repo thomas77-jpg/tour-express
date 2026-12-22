@@ -273,11 +273,14 @@ function* gammeComplete(pieceRecue, outils) {
   }
 
   // il en reste encore : quel outil faudrait-il ?
-  const reglee = !!bilan.gorge && bilan.gorge.complet;
+  const reglee = !!bilan.gorge;
+  // reprise déjà faite avec une coupe inclinée, et il reste un coin : c'est un outil droit qu'il faut
+  const incline = !reglee && (mesure.finition.ext || 0) > SEUIL_FINITION && piece.ops.filter(o => o.k === 'dext').map(o => outils.find(t => t.id === o.tool)).find(t => t && penteTronc(t) > 0);
+  if (incline) bilan.manques.push(gorgeDroite(incline, etendueZ(mesure.zFinition.ext || [0])));
   for (const [c, type, seuil, cle] of etapesReste) {
       const valeur = m => m[cle][c.cote] || 0,
         zones = m => m[cle === 'ebauche' ? 'zEbauche' : 'zFinition'][c.cote] || [];
-      if (!piece.ops.some(o => o.k === type) || (c.cote === 'ext' && dejaRepris)) continue;
+      if (!piece.ops.some(o => o.k === type) || (c.cote === 'ext' && (dejaRepris || incline))) continue;
       // la reprise à la gorge suffit : on ne cherche plus que l'outil à gauche, pour laisser le choix
       if (c.cote === 'ext' && reglee && cle === 'ebauche') continue;
       if (valeur(mesure) <= seuil) continue;
@@ -322,6 +325,7 @@ function* gammeComplete(pieceRecue, outils) {
 function* chercherRepriseGorge(piece, outils, mesure) {
   const avant = calculerProgramme(piece, outils, 'haas');
   if (avant.erreurs.length) return null;
+  const zBout = Math.min(...construireContour(piece).raw.map(s => s.p1.z));
   const base = piece.ops.filter(o => o.k !== 'dext'),
     rang = base.findIndex(o => o.k === 'tronc'),
     essais = [];
@@ -333,13 +337,44 @@ function* chercherRepriseGorge(piece, outils, mesure) {
     if (m.erreur || !((m.finition.ext || 0) < mesure.finition.ext * 0.5)) continue;
     const c = calculerProgramme({ ...piece, ops }, outils, 'haas');
     if (c.erreurs.length || c.controle.E.length) continue;
-    essais.push({ outil: t, ops, reste: m.finition.ext || 0, propre: !c.controle.restes.some(r => r.op !== undefined && ['fext', 'rext'].includes(c.parcours.ops[r.op].kind)), temps: tempsTotal(c.controle) - tempsTotal(avant.controle) });
+    // ce que le contrôle complet voit encore sur l'extérieur
+    const encore = c.controle.restes.filter(r => r.op !== undefined && ['fext', 'rext'].includes(c.parcours.ops[r.op].kind)).flatMap(r => r.b.flatMap(b => b.p)).filter(p => !(Math.abs(p.n.x) < 0.1 && p.c.z < zBout + 0.05)); // le téton de tronçonnage n'est pas un reste de tournage
+    const coins = c.parcours.ops.find(o => o.kind === 'dext').zones.map(z => z.coin).filter(Boolean);
+    essais.push({ outil: t, ops, reste: m.finition.ext || 0, propre: !encore.length && !coins.length, encore, coins, temps: tempsTotal(c.controle) - tempsTotal(avant.controle) });
   }
   // d'abord ce qui finit le mieux, puis le plus rapide (un outil déjà monté pour tronçonner évite un changement)
   // « propre » : le contrôle complet ne voit plus rien, même dans un piquage (un outil droit ne peut pas en suivre la pente)
   essais.sort((a, b) => b.propre - a.propre || (Math.abs(a.reste - b.reste) > SEUIL_FINITION ? a.reste - b.reste : a.temps - b.temps));
-  return essais[0] ? { ...essais[0], z: etendueZ(mesure.zFinition.ext || [0]), complet: essais[0].propre && essais[0].reste <= SEUIL_FINITION } : null;
+  if (!essais[0]) return null;
+  const { encore, coins, ...choix } = essais[0],
+    complet = choix.propre && choix.reste <= SEUIL_FINITION,
+    restera = !complet && encore.length + coins.length ? resumeReste(encore, coins) : null;
+  return { ...choix, z: etendueZ(mesure.zFinition.ext || [0]), complet, restera, manque: restera && penteTronc(choix.outil) > 0 ? gorgeDroite(choix.outil, restera.z) : null };
 }
+
+// Épaisseur laissée et où : une étendue par coin. L'épaisseur se lit au-dessus du profil, pas le long d'une paroi
+// (là, on mesurerait toute la longueur de la gorge).
+function resumeReste(points, coins) {
+  const dessus = points.filter(p => p.n.x > 0.5 && p.t < 1e6),
+    zones = [];
+  for (const z of [...points.map(p => p.c.z), ...coins.flatMap(c => [c.z[0], (2 * c.z[0] + c.z[1]) / 3, (c.z[0] + 2 * c.z[1]) / 3, c.z[1]])].sort((a, b) => b - a)) {
+    const q = zones.at(-1);
+    if (q && q.at(-1) - z < 1.6) q.push(z);
+    else zones.push([z]);
+  }
+  return { v: Math.max(0, ...dessus.map(p => p.t), ...coins.map(c => c.v)), z: zones.map(etendueZ).join(' et ') };
+}
+
+// Une coupe inclinée ne descend pas dans le coin côté mandrin d'une gorge : il faut un outil droit.
+const gorgeDroite = (outil, z) => {
+  const nom = 'Gorge ext. ' + formatNombre(outil.w) + ' mm';
+  return {
+    nom: 'Outil à gorge droit',
+    raison: 'la coupe de T' + outil.t + ' est inclinée, elle laisse un coin vers ' + z,
+    reste: 'ext',
+    outil: { k: 'gorge', cote: 'ext', nom, m: outil.m || 3, w: outil.w },
+  };
+};
 
 const nomPlaquette = (q, cote) => 'Outil ' + cote + (q.sens === 'g' ? ' à gauche ' : ' à droite ') + q.plq + ' R' + formatNombre(q.r);
 const etendueZ = L => {
