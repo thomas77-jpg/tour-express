@@ -13,6 +13,8 @@ if (!donnees.p.length) {
 }
 donnees.p.forEach(normaliserPiece);
 piece = donnees.p.find(p => p.id === donnees.cur) || donnees.p[0];
+// premier écran : le guide une seule fois, puis l'accueil, ou la pièce si on l'a demandé dans Paramètres
+onglet = !donnees.guideVu ? 'guide' : donnees.sansAccueil ? 'profil' : 'accueil';
 $('#cv').addEventListener('pointerdown', e => {
   const p = positionDoigt(e);
   doigts.set(e.pointerId, p);
@@ -150,6 +152,7 @@ document.addEventListener('input', e => {
     recalculerLeger();
     afficherMessages();
     if (onglet === 'profil') {
+      majBande();
       const ec = $('#erc');
       if (ec) ec.innerHTML = htmlErreursElement(elementChoisi - 1);
       const c = $('.cal'),
@@ -334,7 +337,11 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   const a = b.dataset.a;
-  if (a !== 'vide') confirmation = false;
+  if (a === 'suite') {
+    $(`#tabs [data-tab="${b.dataset.v}"]`).click();
+    return;
+  }
+  if (a !== 'vide' && a !== 'oterOp') confirmation = false;
   if (
     tousAngles &&
     (b.dataset.tab || ['add', 'sel', 'undo', 'redo', 'aller'].includes(a))
@@ -355,11 +362,15 @@ document.addEventListener('click', e => {
     zoom.z = 1;
     zoom.x = zoom.y = 0;
   }
-  if (b.dataset.tab || ['opn', 'ong', 'etape', 'suiv', 'prec', 'fin', 'type', 'zone'].includes(a))
+  if (b.dataset.tab || ['opn', 'detail', 'ong', 'etape', 'suiv', 'prec', 'fin', 'type', 'zone'].includes(a))
     montage = null;
   if (b.dataset.tab) {
     if (onglet === 'ops' && b.dataset.tab === 'ops') opOuverte = null;
+    const rang = id => ONGLETS.findIndex(o => o[0] === id),
+      sens = rang(b.dataset.tab) - rang(onglet);
     onglet = b.dataset.tab;
+    opFiche = null;
+    enRangement = false;
     enLecture = false;
     ajoutOuvert = false;
     outilOuvert = false;
@@ -369,8 +380,14 @@ document.addEventListener('click', e => {
     }
     afficherEntete();
     afficherMessages();
+    if (onglet === 'profil' && sens) traces.profil = performance.now();
     afficherPage();
     scrollTo(0, 0);
+    if (sens) animerPage(sens);
+  } else if (a === 'plusTouches') {
+    donnees.plusTouches = !donnees.plusTouches;
+    sauvegarder();
+    afficherPage();
   } else if (a === 'ta') {
     tousAngles = tousAngles ? null : { ex: new Set() };
     zoom.vu = null;
@@ -596,11 +613,44 @@ document.addEventListener('click', e => {
     demonter(donnees.t[outilChoisi]);
     toutAfficher();
   } else if (a === 'opn') {
-    opOuverte = b.dataset.id;
-    etapeOuverte = 0;
+    opFiche = b.dataset.id;
+    ficheNeuve = true;
+    enRangement = false;
+    afficherPage();
+  } else if (a === 'finFiche') {
+    opFiche = null;
+    afficherPage();
+  } else if (a === 'detail') {
+    // de la fiche rapide à l'assistant complet, sur la bonne étape
+    const o = piece.ops.find(q => q.id === opFiche);
+    opOuverte = opFiche;
+    opFiche = null;
+    etapeOuverte = Math.max(0, etapesOperation(o).indexOf(b.dataset.v));
     curseurActif = 'a';
+    afficherMessages();
     afficherPage();
     remonter();
+  } else if (a === 'voirOp') {
+    const n = parcours.ops.findIndex(x => x.o.id === b.dataset.id);
+    $('#tabs [data-tab="sim"]').click();
+    fraction = 0;
+    rangMouvement = controle.mv.findIndex(m => m.n === n) + 1;
+    enLecture = true;
+    afficherAvancement();
+    lancerLecture();
+  } else if (a === 'oterOp') {
+    if (!confirmation) confirmation = true;
+    else {
+      confirmation = false;
+      piece.ops.splice(+b.dataset.i, 1);
+      opFiche = null;
+      toutAfficher();
+      return;
+    }
+    afficherPage();
+  } else if (a === 'ranger') {
+    enRangement = !enRangement;
+    afficherPage();
   } else if (a === 'etape' || a === 'suiv' || a === 'prec') {
     const o = piece.ops.find(q => q.id === opOuverte),
       n = etapesOperation(o).length,
@@ -613,6 +663,7 @@ document.addEventListener('click', e => {
     remonter();
   } else if (a === 'fin') {
     opOuverte = null;
+    afficherMessages();
     afficherPage();
     remonter();
   } else if (a === 'tool') {
@@ -649,9 +700,8 @@ document.addEventListener('click', e => {
     o.tool = outilPourOperation(piece, contour, o, outilsParPreference());
     piece.ops.push(o);
     ajoutOuvert = false;
-    opOuverte = o.id;
-    etapeOuverte = 0;
-    curseurActif = 'a';
+    opFiche = o.id;
+    ficheNeuve = true;
     toutAfficher();
     remonter();
   } else if (a === 'zone') {

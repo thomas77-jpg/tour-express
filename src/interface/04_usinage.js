@@ -182,18 +182,18 @@ function htmlAssistant(o, i) {
   else {
     const ko = !t || !!contour.E.length || (parcours && !parcours.ops.some(q => q.o === o));
     h = ko
-      ? '<p style="color:var(--bad);font-weight:600">Usinage non calculé : regarde le message au-dessus.</p>'
+      ? '<p style="color:var(--bad);font-weight:600">Opération non calculée : regarde le message au-dessus.</p>'
       : '';
     if (s === 'Autre zone')
       h += `<div class="row"><button data-a="etape" data-v="${etapesOperation(o).indexOf('Points et sens')}">Approche et sens</button></div>`;
     if (s === 'Autre zone')
       h +=
         nu.k < nu.m - 1
-          ? `<div class="row"><button class="pri" data-a="ong" data-id="${ops[nu.k + 1].id}">OP${10 * (nu.k + 2)} ▶</button><button data-a="fin">Terminé</button></div>`
-          : `<p style="color:var(--ink);font-size:18px;font-weight:600">Ajouter OP${10 * (nu.m + 1)} ?</p><div class="row"><button class="pri" data-a="zone" data-id="${o.id}">Oui</button><button data-a="fin">Non, terminé</button></div>`;
+          ? `<div class="row"><button class="pri" data-a="ong" data-id="${ops[nu.k + 1].id}">Zone ${nu.k + 2} ▶</button><button data-a="fin">Terminé</button></div>`
+          : `<p style="color:var(--ink);font-size:18px;font-weight:600">Usiner une autre zone avec cette opération ?</p><div class="row"><button class="pri" data-a="zone" data-id="${o.id}">Oui</button><button data-a="fin">Non, terminé</button></div>`;
   }
-  return `<div class="el op sel" id="wiz"><div class="top"><span>${nu.n}. ${OPERATIONS[o.k][0]}</span></div>${cur_ || nu.m > 1 ? `<div class="optabs" role="tablist">${ops.map((q, j) => `<button data-a="ong" data-id="${q.id}" aria-pressed="${q === o}" class="${operationEnErreur(q) ? 'bad' : ''}">OP${10 * (j + 1)}</button>`).join('')}<button data-a="zone" data-id="${o.id}" aria-label="Ajouter une OP" style="min-width:48px">+</button></div>` : ''}<div class="steps" role="tablist">${E.map((q, j) => `<button data-a="etape" data-v="${j}" aria-pressed="${j === n}">${{ 'Points et sens': 'Points', 'Autre zone': 'Résultat' }[q] || q}</button>`).join('')}</div>${h}
-  <div class="row">${n ? '<button data-a="prec">◀ Précédent</button>' : ''}${s === 'Autre zone' ? '' : `<button class="pri" data-a="suiv">${n < E.length - 1 ? 'Suivant ▶' : 'Terminer'}</button>`}</div>${n === 0 ? `<div class="row"><button class="del" data-a="rmop" data-i="${i}">${nu.m > 1 ? 'Enlever ' + nu.op : 'Enlever cet usinage'}</button>${nu.m > 1 ? `<button class="del" data-a="rmu">Enlever les ${nu.m} OP</button>` : ''}</div>` : ''}</div>`;
+  return `<div class="el op sel" id="wiz"><div class="top"><span>${nu.n}. ${nomUsinage(o)}</span></div>${cur_ || nu.m > 1 ? `<div class="optabs" role="tablist">${ops.map((q, j) => `<button data-a="ong" data-id="${q.id}" aria-pressed="${q === o}" class="${operationEnErreur(q) ? 'bad' : ''}">Zone ${j + 1}</button>`).join('')}<button data-a="zone" data-id="${o.id}" aria-label="Ajouter une zone" style="min-width:48px">+</button></div>` : ''}<div class="steps" role="tablist">${E.map((q, j) => `<button data-a="etape" data-v="${j}" aria-pressed="${j === n}">${{ 'Points et sens': 'Points', 'Autre zone': 'Résultat' }[q] || q}</button>`).join('')}</div>${h}
+  <div class="row">${n ? '<button data-a="prec">◀ Précédent</button>' : ''}${s === 'Autre zone' ? '' : `<button class="pri" data-a="suiv">${n < E.length - 1 ? 'Suivant ▶' : 'Terminer'}</button>`}</div>${n === 0 ? `<div class="row"><button class="del" data-a="rmop" data-i="${i}">${nu.m > 1 ? 'Enlever la zone ' + (nu.k + 1) : 'Enlever cette opération'}</button>${nu.m > 1 ? `<button class="del" data-a="rmu">Enlever les ${nu.m} zones</button>` : ''}</div>` : ''}</div>`;
 }
 
 const FLECHES_8 = ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘'];

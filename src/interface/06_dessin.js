@@ -280,6 +280,7 @@ function zoomerSur(p, z) {
 function majBoutonsZoom() {
   const on = zoom.z > 1;
   $('#zo').hidden = $('#z1').hidden = !on;
+  $('#cotes').hidden = on; // les cotes ne sont dessinées qu'en vue entière
   $('#zt').textContent = on ? '×' + nombreTexte(Math.round(zoom.z * 10) / 10) : '';
 }
 
@@ -392,6 +393,7 @@ function zoomerGorge() {
 }
 
 // Couleur de chaque genre d'outil.
+const ORANGE_CHOIX = '#e8590c'; // trait choisi dans le profil
 const COULEURS_OUTILS = {
   tour: '#e06c00',
   gorge: '#d6336c',
@@ -400,14 +402,15 @@ const COULEURS_OUTILS = {
   degag: '#0b7285',
 };
 
-// onglet Profil : on s'arrete a l'element choisi, la suite est cachee (depart ou dernier element = piece entiere)
 let memoireVisible = null;
 
-// Onglet Profil : seulement ce qui est construit jusqu'à l'élément choisi.
+// Onglet Profil : la pièce entière, avec l'élément choisi en orange.
+// Tant qu'il y a une erreur, on montre seulement ce qui est construit jusqu'à l'élément choisi.
 function contourVisible() {
   if (
     tousAngles ||
     onglet !== 'profil' ||
+    !contour.E.length ||
     elementChoisi < 1 ||
     elementChoisi >= piece.el.length ||
     !contour.S
@@ -423,6 +426,20 @@ function contourVisible() {
 }
 
 // Dessin des onglets Profil et Usinage.
+// Traits qui se dessinent : le profil quand on arrive sur l'écran, le trait choisi quand il change.
+const DUREE_PROFIL = 500,
+  DUREE_CHOIX = 200;
+const traces = { profil: -1e9, choix: -1e9, cle: '', attente: 0 };
+const mouvementReduit = matchMedia('(prefers-reduced-motion: reduce)');
+const partTracee = (debut, duree) => (mouvementReduit.matches ? 1 : Math.min(1, (performance.now() - debut) / duree));
+
+// Ne trace que le début d'une ligne : un seul tiret, de la longueur voulue. P = points en pixels.
+function tiretPartiel(x, P, part) {
+  if (part >= 1) return;
+  const L = P.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0), 0);
+  x.setLineDash([L * part, L + 20]);
+}
+
 function dessiner() {
   if (!dessinVisible()) return;
   if (onglet === 'sim' && controle) return dessinerSimulation();
@@ -432,6 +449,18 @@ function dessiner() {
     pk_ = Q && Q.v.length > 1,
     entiere = onglet === 'profil',
     v = calculerVue(entiere ? 2 : 1, pk_ ? Q.v : null);
+  const cleChoix = piece.id + (piece.el[elementChoisi - 1] || { id: 0 }).id;
+  if (entiere && traces.cle !== cleChoix) {
+    traces.cle = cleChoix;
+    traces.choix = performance.now();
+  }
+  const partProfil = entiere ? partTracee(traces.profil, DUREE_PROFIL) : 1,
+    partChoix = entiere ? partTracee(traces.choix, DUREE_CHOIX) : 1;
+  if ((partProfil < 1 || partChoix < 1) && !traces.attente)
+    traces.attente = requestAnimationFrame(() => {
+      traces.attente = 0;
+      dessiner();
+    });
   fondQuadrille(v);
   vuePoints = pk_ ? { ...v, Q, OP } : null;
   $('#cv').style.touchAction = pk_ || zoom.z > 1 ? 'none' : 'pan-y';
@@ -479,10 +508,12 @@ function dessiner() {
     for (const m of entiere ? [-1, 1] : [1]) {
       x.beginPath();
       F.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](X(p.z), Y(m * p.x)));
+      tiretPartiel(x, F.map(p => [X(p.z), Y(m * p.x)]), partProfil);
       x.stroke();
+      x.setLineDash([]);
     }
   }
-  if (entiere) traitsEpaulements(v, C); // partie qui depend d'un Z provisoire : en pointilles
+  if (entiere && partProfil === 1) traitsEpaulements(v, C); // partie qui depend d'un Z provisoire : en pointilles
   if (C.prov) {
     const av = i => {
       for (let k = i - 1; k >= 0; k--) if (estGeometrique(piece.el[k])) return C.est.get(k);
@@ -514,8 +545,9 @@ function dessiner() {
     x.lineTo(X(t.lo), Y(t.x + sg * t.h));
     x.stroke();
   }
-  x.strokeStyle = x.fillStyle = '#ff9a1f';
-  x.lineWidth = 4;
+  x.strokeStyle = x.fillStyle = ORANGE_CHOIX;
+  x.lineWidth = 6;
+  x.lineCap = 'round'; // un petit chanfrein reste visible
   const s =
     e && (C.turn.find(q => q.i === si && (e.t === 'C' || e.t === 'R')) || C.raw.find(q => q.i === si));
   let a = null,
@@ -523,13 +555,15 @@ function dessiner() {
   if (s) {
     const p = [s.p0, ...pointsDuSegment(s)];
     if (C.est && C.est.has(si)) x.setLineDash([9, 7]);
+    else tiretPartiel(x, p.map(q => [X(q.z), Y(q.x)]), partChoix);
     x.beginPath();
     p.forEach((q, i) => x[i ? 'lineTo' : 'moveTo'](X(q.z), Y(q.x)));
     x.stroke();
     x.setLineDash([]);
+    x.lineCap = 'butt';
     a = p[p.length - 2];
     b = p[p.length - 1];
-    if (estGeometrique(e)) {
+    if (estGeometrique(e) && partChoix === 1) {
       const an = Math.atan2(Y(b.x) - Y(a.x), X(b.z) - X(a.z));
       x.beginPath();
       x.moveTo(X(b.z), Y(b.x));
@@ -541,15 +575,20 @@ function dessiner() {
   if (g) {
     x.beginPath();
     pointsGorge(g).forEach((q, i) => x[i ? 'lineTo' : 'moveTo'](X(q.z), Y(q.x)));
+    tiretPartiel(x, pointsGorge(g).map(q => [X(q.z), Y(q.x)]), partChoix);
     x.stroke();
+    x.setLineDash([]);
   }
   const t = C.T.find(q => q.i === si);
   if (t) {
     x.beginPath();
     x.moveTo(X(t.hi), Y(t.x));
     x.lineTo(X(t.lo), Y(t.x));
+    tiretPartiel(x, [[X(t.hi), Y(t.x)], [X(t.lo), Y(t.x)]], partChoix);
     x.stroke();
+    x.setLineDash([]);
   }
+  x.lineCap = 'butt';
   const nn = C.N.find(q => q.i === si);
   if (nn) {
     x.beginPath();
@@ -566,6 +605,7 @@ function dessiner() {
     entiere &&
     zoom.z === 1 &&
     donnees.cotes !== false &&
+    partProfil === 1 &&
     !tousAngles &&
     !C.E.length &&
     C.raw.length &&
@@ -577,8 +617,8 @@ function dessiner() {
   else {
     const pq = e && e.t === 'N' ? C.turn.filter(q => q.i === si && q.pq) : [];
     if (pq.length) {
-      x.strokeStyle = '#ff9a1f';
-      x.lineWidth = 4;
+      x.strokeStyle = ORANGE_CHOIX;
+      x.lineWidth = 5;
       x.beginPath();
       [pq[0].p0, ...pq.flatMap(q => pointsDuSegment(q))].forEach((q, i) =>
         x[i ? 'lineTo' : 'moveTo'](X(q.z), Y(q.x)),
@@ -640,7 +680,7 @@ function dessiner() {
         : piece.ops.length
           ? 'Gris : brut restant après toutes les opérations'
           : 'Gris : brut de départ'
-      : `${ss || si < 0 ? 'Point' : elementChoisi < piece.el.length ? 'Fin affichée' : 'Fin du profil'} : X${nombreTexte(2 * h.x) || 0} (rayon ${nombreTexte(h.x) || 0})  Z${h.z < -1e-6 ? nombreTexte(h.z) : '0'}`,
+      : `${ss || si < 0 ? 'Point' : C !== contour ? 'Fin affichée' : 'Fin du profil'} : X${nombreTexte(2 * h.x) || 0} (rayon ${nombreTexte(h.x) || 0})  Z${h.z < -1e-6 ? nombreTexte(h.z) : '0'}`,
     10,
     r.height - 10,
   );

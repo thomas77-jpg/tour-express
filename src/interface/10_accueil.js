@@ -20,7 +20,8 @@ function allerA(ecran) {
     } catch (e) {}
   onglet = ecran;
   enLecture = false;
-  opOuverte = null;
+  opOuverte = opFiche = null;
+  enRangement = false;
   ajoutOuvert = false;
   outilOuvert = false;
   messagesOuverts = false;
@@ -32,9 +33,22 @@ function allerA(ecran) {
   afficherMessages();
   afficherPage();
   remonter();
+  if (ecran === 'profil') traces.profil = performance.now();
+  if (ecran !== 'guide') animerPage(ecran === 'accueil' ? -1 : 1);
 }
 addEventListener('popstate', () => {
-  if (onglet !== 'accueil') allerA('accueil');
+  if (onglet === 'accueil') return;
+  // une opération est ouverte : le bouton Retour la ferme, sans quitter la pièce
+  if (onglet === 'ops' && (opFiche || opOuverte)) {
+    opFiche = opOuverte = null;
+    try {
+      history.pushState({ tourExpress: 1 }, '');
+    } catch (e) {}
+    afficherMessages();
+    afficherPage();
+    return;
+  }
+  allerA('accueil');
 });
 
 // Message court en haut de l'écran, qui s'efface tout seul.
@@ -68,9 +82,11 @@ function ouvrirPiece(p, ecran) {
     return;
   } else {
     enLecture = false;
-    opOuverte = null;
+    opOuverte = opFiche = null;
+    enRangement = false;
     ajoutOuvert = false;
     tousAngles = null;
+    if (onglet === 'profil') traces.profil = performance.now();
   }
   toutAfficher();
 }
@@ -196,7 +212,7 @@ function resumePiece(p) {
   return [
     'Ø' + (nombreTexte(p.brut.d) || '?') + (L ? ' × ' + nombreTexte(Math.round(L * 10) / 10) : ''),
     MATIERES[p.brut.mat][0],
-    n ? n + ' OP' : 'pas de gamme',
+    n ? n + ' opération' + (n > 1 ? 's' : '') : 'pas de gamme',
   ].join(' · ');
 }
 
@@ -259,7 +275,7 @@ const pageParametres = () =>
 <h3>Affichage</h3><div class="el">${champCase('@sansAccueil', "Ouvrir directement la dernière pièce, sans l'accueil")}</div>
 <h3>Mes pièces</h3><div class="el"><p>Tout est enregistré sur cet appareil${sauvegardeOk ? '' : ' <b class="mal">(enregistrement impossible en ce moment)</b>'}. Dernière copie : <b>${donnees.sauveLe ? quand(donnees.sauveLe) : 'jamais'}</b>.</p>
 <div class="row"><button data-a="exp">${icone('exporter')}Tout copier dans un fichier</button><button data-a="imp">${icone('importer')}Importer</button></div></div>
-<h3>À propos</h3><div class="el"><p><b>Tour Express ${VERSION_APPLI}</b></p>${location.protocol.startsWith('http') ? `<button data-a="chercherMaj">Chercher une mise à jour</button><p id="etatMaj" style="margin:10px 0 0">${etatMaj}</p>` : ''}</div>`;
+<h3>À propos</h3><div class="el"><p><b>Tour Express ${VERSION_APPLI}</b></p><button data-a="guide">Revoir le guide de démarrage</button>${location.protocol.startsWith('http') ? ` <button data-a="chercherMaj">Chercher une mise à jour</button><p id="etatMaj" style="margin:10px 0 0">${etatMaj}</p>` : ''}</div>`;
 
 async function chercherMaj() {
   const dire = t => {
@@ -305,6 +321,7 @@ document.addEventListener('click', e => {
     p = b && b.dataset.id && donnees.p.find(q => q.id === b.dataset.id);
   if (a === 'accueil') {
     // revient à l'étape « accueil » de l'historique, pour ne pas empiler les étapes
+    opFiche = opOuverte = null;
     if (history.state && history.state.tourExpress) history.back();
     else allerA('accueil');
   } else if (['nouvelle', 'charger', 'parametres', 'fiche'].includes(a)) {
@@ -355,4 +372,3 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'nouveauNom') creerPiece();
 });
-if (donnees.sansAccueil) onglet = 'profil';

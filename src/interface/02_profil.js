@@ -4,7 +4,7 @@
 
 // Nom de chaque type d'élément.
 const NOMS_ELEMENTS = {
-  r: 'Vers la face',
+  r: 'Vers la pointe',
   l: 'Vers le mandrin',
   u: 'Monter',
   d: 'Descendre',
@@ -197,11 +197,23 @@ function htmlGorgeDin76(i) {
 ${posee ? '<p class="cal">Gorge posée.</p>' : `<button data-a="din76">${g ? 'Remplacer par la gorge DIN 76' : 'Ajouter la gorge DIN 76'}</button>`}`;
 }
 
+// Une cote principale à donner : [champ, ce qu'on demande].
+const COTE_UNIQUE = {
+  u: ['x', 'Diamètre à atteindre (mm)'],
+  d: ['x', 'Diamètre à atteindre (mm)'],
+  C: ['v', 'Largeur à 45° (mm)'],
+  R: ['v', 'Rayon (mm)'],
+  l: ['lg', 'Longueur (mm)'],
+  r: ['lg', 'Longueur (mm)'],
+};
+const boutonSupprimer = () =>
+  '<button class="del carre" data-a="rm" aria-label="Supprimer ce trait">' + icone('poubelle') + '</button>';
+
 // Carte de saisie de l'élément choisi.
 function htmlElement() {
   const i = elementChoisi - 1;
   if (i < 0)
-    return `<div class="el sel"><div class="top"><span>Point de départ</span></div><div class="g">${champNombre('dep.x', 'X (Ø)')}${champNombre('dep.z', 'Z', 'mm', '', 'Z-')}</div><p class="hint" style="margin:10px 0 0">Pour un alésage, pars du fond : X du trou et Z de la profondeur, puis → vers la face. Sans alésage, laisse X0 Z0.</p></div>`;
+    return `<div class="el sel"><div class="top"><span>Point de départ</span></div><div class="g">${champNombre('dep.x', 'X (Ø)')}${champNombre('dep.z', 'Z', 'mm', '', 'Z-')}</div>${piece.el.length ? '' : '<p class="hint" style="margin:10px 0 0">Sans alésage, laisse X0 Z0. Pour un alésage, pars du fond : X du trou et Z de la profondeur, puis touche « Pointe ».</p>'}</div>`;
   const e = piece.el[i],
     k = 'el.' + i,
     s = segmentDe(i),
@@ -211,13 +223,17 @@ function htmlElement() {
     Z = () =>
       champNombre(k + '.z', "Z d'arrivée", 'mm', avecZIncremental(e) ? indiceZ(i) : 'à calculer', 'Z-'),
     LG = l => champNombre(k + '.lg', l, 'mm', indiceLongueur(i)),
+    unique = COTE_UNIQUE[e.t],
+    droite = e.t === 'l' || e.t === 'r',
     cal = estGeometrique(e)
-      ? `<span class="cal">${texteArrivee(i)}</span><div id="prov">${htmlZProvisoire(i)}</div>`
+      ? unique
+        ? `<div id="prov">${htmlZProvisoire(i)}</div>` // l'arrivée est déjà écrite sous le dessin
+        : `<span class="cal">${texteArrivee(i)}</span><div id="prov">${htmlZProvisoire(i)}</div>`
       : '';
-  if (e.t === 'r' || e.t === 'l') h = `<div class="g">${Z()}${LG('Z incrémental')}</div>`;
-  else if (e.t === 'u' || e.t === 'd') h = `<div class="g">${X()}</div>`;
+  if (droite) h = `<div class="ou-z">${champNombre(k + '.z', "Ou Z d'arrivée", '', indiceZ(i), 'Z-')}</div>`;
+  else if (unique) h = '';
   else if (e.t in DIRECTIONS)
-    h = `<div class="g">${X()}${Z()}${LG('Z incrémental')}${champNombre(k + '.a', "Angle avec l'axe", '°', 'facultatif')}</div>`;
+    h = `<div class="g">${X()}${Z()}${LG('Longueur en Z')}${champNombre(k + '.a', "Angle avec l'axe", '°', 'facultatif')}</div>`;
   else if (e.t === 'A')
     h = `<div class="g">${champListe(
       k + '.s',
@@ -228,8 +244,6 @@ function htmlElement() {
       ],
       e.s || 'a',
     )}${champNombre(k + '.r', 'Rayon', 'mm', 'à calculer')}${X()}${Z()}${champNombre(k + '.cx', 'Centre X (Ø)', 'mm', 'facultatif')}${champNombre(k + '.cz', 'Centre Z', 'mm', 'facultatif', 'Z-')}</div>${champCase(k + '.tl', "Tangent à l'élément d'avant")}${champCase(k + '.tn', "Tangent à l'élément d'après")}`;
-  else if (e.t === 'C' || e.t === 'R')
-    h = `<div class="g">${champNombre(k + '.v', e.t === 'C' ? 'Chanfrein' : 'Rayon')}</div>`;
   else if (e.t === 'N')
     h = `<div class="g"><div style="grid-column:1/-1">${champListe(k + '.fo', 'Forme', [
       ['', '45°'],
@@ -238,7 +252,7 @@ function htmlElement() {
   else if (e.t === 'P') {
     const v = pointSurVerticale(i),
       q = contour.pts.find(q => q.i === i);
-    h = `<div class="g">${v ? X('X du point (Ø)') : champNombre(k + '.z', 'Z du point', 'mm', placeDuPoint(i, 0), 'Z-') + champNombre(k + '.lg', 'Z incrémental', 'mm', placeDuPoint(i, 1))}</div>${q ? `<span class="cal">Point : X${nombreTexte(2 * q.p.x)} ${texteZ(-q.p.z)}</span>` : ''}`;
+    h = `<div class="g">${v ? X('X du point (Ø)') : champNombre(k + '.z', 'Z du point', 'mm', placeDuPoint(i, 0), 'Z-') + champNombre(k + '.lg', 'Longueur', 'mm', placeDuPoint(i, 1))}</div>${q ? `<span class="cal">Point : X${nombreTexte(2 * q.p.x)} ${texteZ(-q.p.z)}</span>` : ''}`;
   } else if (e.t === 'T')
     h = `<div class="g">${champListe(k + '.sur', 'Sur la flèche', [
       ['next', "d'après"],
@@ -269,12 +283,69 @@ function htmlElement() {
     contour.side(contour.raw.indexOf(s)) === 'ext' &&
     (estNombre(e.z) || estNombre(e.lg)) &&
     piece.el.slice(i + 1).some(q => estNombre(q.z));
-  return `<div class="el sel"><div class="top"><span>${i + 1}. ${SYMBOLES[e.t]} ${NOMS_ELEMENTS[e.t]}</span><button class="del" data-a="rm">Supprimer</button></div>${h}${cal}<div id="erc">${htmlErreursElement(i)}</div>${contour.alts[i] ? `<button data-a="alt" style="margin-top:8px">Autre solution possible</button>` : ''}${later ? `<label class="ck"><input type="checkbox" id="shift" ${decalerSuite ? 'checked' : ''}>Changer ce Z décale toute la suite</label>` : ''}</div>`;
+  const tete = unique
+    ? `<div class="top">${champGrand(k + '.' + unique[0], NOMS_ELEMENTS[e.t], unique[1], unique[0] === 'x' ? 'à calculer' : droite ? indiceLongueur(i) : '')}${boutonSupprimer()}</div>`
+    : `<div class="top"><span>${NOMS_ELEMENTS[e.t]}</span>${boutonSupprimer()}</div>`;
+  return `<div class="el sel">${tete}${h}${cal}<div id="erc">${htmlErreursElement(i)}</div>${contour.alts[i] ? `<button data-a="alt" style="margin-top:8px">Autre solution possible</button>` : ''}${later ? `<label class="ck"><input type="checkbox" id="shift" ${decalerSuite ? 'checked' : ''}>Changer ce Z décale toute la suite</label>` : ''}</div>`;
 }
+
+// Vrai si cette gorge est la gorge normée posée au bout d'un filetage.
+const estGorgeDin76 = g =>
+  contour.T.some(t => {
+    const bout = t.sd !== 'int' && gorgeAuBoutDuFilet(contour, t),
+      c = bout && bout.i === g.i && coteGorgeDin76(2 * t.x, t.p / t.nt);
+    return c && Math.abs(2 * (t.x - g.d) - c.fond) < 0.01 && Math.abs(g.w - c.w) < 0.01;
+  });
+
+// Ce que montre un élément dans la bande : sa cote principale. « ? » s'il manque quelque chose.
+function valeurCourte(e, i) {
+  const n = v => nombreTexte(Math.round(v * 100) / 100),
+    s = segmentDe(i),
+    diametre = s ? 'Ø' + n(2 * s.p1.x) : estNombre(e.x) ? 'Ø' + n(e.x) : 'Ø ?';
+  switch (e.t) {
+    case 'l':
+    case 'r':
+      return s && !(contour.prov && contour.prov.has(i)) ? n(Math.abs(s.p1.z - s.p0.z)) : estNombre(e.lg) ? n(e.lg) : '?';
+    case 'A':
+      return s && s.R ? 'R' + n(s.R) : estNombre(e.r) ? 'R' + n(e.r) : 'R ?';
+    case 'C':
+      return estNombre(e.v) ? n(e.v) : '?';
+    case 'R':
+      return estNombre(e.v) ? 'R' + n(e.v) : 'R ?';
+    case 'T': {
+      const t = contour.T.find(t => t.i === i);
+      if (!t) return 'Filet ?';
+      const c = t.sd !== 'int' && coteGorgeDin76(2 * t.x, t.p / t.nt);
+      return t.sd === 'int' ? 'Pas ' + n(t.p) : 'M' + n(c && c.nominal - 2 * t.x < 0.5 ? c.nominal : 2 * t.x);
+    }
+    case 'G': {
+      const g = contour.GV.find(g => g.i === i);
+      return !g ? 'Gorge ?' : estGorgeDin76(g) ? 'DIN 76' : 'Gorge ' + n(g.w);
+    }
+    case 'N':
+      return e.fo === 'E' ? 'Forme E' : '45°';
+    case 'P':
+      return 'Point';
+  }
+  return diametre;
+}
+const iconeElement = t => (t in SENS_TOUCHE ? icone('fleche', SENS_TOUCHE[t]) : icone(t));
 
 // Bande des éléments du profil, en haut de l'onglet Profil.
 const bandeElements = () =>
-  `<div class="strip" id="strip"><button data-a="sel" data-i="0" aria-pressed="${elementChoisi === 0}" aria-label="Départ">●</button>${piece.el.map((e, i) => `<button data-a="sel" data-i="${i + 1}" aria-pressed="${elementChoisi === i + 1}" class="${contour.E.some(q => q.i === i) ? 'bad' : ''}" aria-label="${i + 1} ${NOMS_ELEMENTS[e.t]}">${SYMBOLES[e.t]}</button>`).join('')}</div>`;
+  `<div class="strip" id="strip"><button data-a="sel" data-i="0" aria-pressed="${elementChoisi === 0}" aria-label="Départ"><i class="depart"></i>Départ</button>${piece.el.map((e, i) => `<button data-a="sel" data-i="${i + 1}" aria-pressed="${elementChoisi === i + 1}" class="${contour.E.some(q => q.i === i) ? 'bad' : ''}" aria-label="${i + 1} ${NOMS_ELEMENTS[e.t]} ${valeurCourte(e, i)}">${iconeElement(e.t)}<span>${valeurCourte(e, i)}</span></button>`).join('')}</div>`;
+
+// Pendant la frappe : met à jour les valeurs de la bande sans refaire la page.
+function majBande() {
+  const B = $('#strip');
+  if (!B) return;
+  piece.el.forEach((e, i) => {
+    const b = B.children[i + 1];
+    if (!b) return;
+    b.lastElementChild.textContent = valeurCourte(e, i);
+    b.classList.toggle('bad', contour.E.some(q => q.i === i));
+  });
+}
 
 // Piquage E proposé selon le Ø : [Ø maxi, rayon, profondeur, largeur].
 const TABLE_PIQUAGE_E = [

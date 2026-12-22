@@ -3,6 +3,14 @@
 // Bandeau de messages, « montre-moi où » (zone rouge), et déclenchement des calculs :
 // léger à chaque frappe, complet un instant plus tard.
 
+// « OP20 » dans les messages du moteur : « zone 2 » à l'écran.
+const enClair = m => m.replace(/ OP(\d+)0\b/g, ' (zone $1)');
+
+// Ce que le contrôle garantit, et ce qu'il ne regarde pas.
+const texteControle = () =>
+  '<b>Trajets de la plaquette vérifiés.</b>' +
+  (onglet === 'sim' || opOuverte ? '' : " Le corps du porte-outil ne l'est pas : regarde s'il passe.");
+
 // Bandeau d'état : profil correct, erreurs, alertes.
 function afficherMessages() {
   const m = $('#msg');
@@ -21,15 +29,15 @@ function afficherMessages() {
   );
   if (!piece.el.length) n = 'Départ placé. Appuie sur une flèche.';
   else if (contour.E.length) {
-    e = contour.E.map(q => (q.i >= 0 ? `${q.i + 1} ${SYMBOLES[piece.el[q.i].t]} : ` : '') + q.m);
+    e = contour.E.map(q => (q.i >= 0 ? `${NOMS_ELEMENTS[piece.el[q.i].t]} : ` : '') + q.m);
   }
   const tx = q =>
-      (q.i != null && q.i >= 0 && piece.el[q.i] ? `${q.i + 1} ${SYMBOLES[piece.el[q.i].t]} : ` : '') + q.m,
+      (q.i != null && q.i >= 0 && piece.el[q.i] ? `${NOMS_ELEMENTS[piece.el[q.i].t]} : ` : '') + q.m,
     us = ['ops', 'sim', 'code'].includes(onglet),
     sv = 'Enregistrement impossible ici : utilise Exporter dans le menu ⋮.';
   if (n || contour.E.length) {
   } else if (!us) e = parcours ? parcours.E.filter(q => !q.op).map(tx) : [];
-  else if (parcours && !piece.ops.length && !parcours.E.length) n = 'Ajoute tes opérations, ou touche « Automatique ».';
+  else if (parcours && !piece.ops.length && !parcours.E.length) n = ' '; // la page le dit déjà
   else if (parcours && (parcours.E.length || controle)) {
     listeMessages = [];
     const put = (m, x) => {
@@ -43,10 +51,10 @@ function afficherMessages() {
     if (!sauvegardeOk) put(sv, { fixe: 1 });
     m.className = !listeMessages.length ? '' : listeMessages[0].er ? 'e' : 'w';
     m.innerHTML = !listeMessages.length
-      ? 'Parcours contrôlé'
-      : `<button class="mb" data-a="mbx" aria-expanded="${messagesOuverts}"><span>${echapper(listeMessages[0].m)}</span>${listeMessages.length > 1 ? `<b>+${listeMessages.length - 1}</b>` : ''}<b>${messagesOuverts ? '▼' : '▶'}</b></button>` +
+      ? texteControle()
+      : `<button class="mb" data-a="mbx" aria-expanded="${messagesOuverts}"><span>${echapper(enClair(listeMessages[0].m))}</span>${listeMessages.length > 1 ? `<b>+${listeMessages.length - 1}</b>` : ''}<b>${messagesOuverts ? '▼' : '▶'}</b></button>` +
         (messagesOuverts
-          ? `<div class="ml">${listeMessages.map((q, k) => (q.fixe ? `<p>${echapper(q.m)}</p>` : `<button class="${q.er ? 'er' : ''}" data-a="mz" data-k="${k}">${echapper(q.m)} ▶</button>`)).join('')}</div>`
+          ? `<div class="ml">${listeMessages.map((q, k) => (q.fixe ? `<p>${echapper(enClair(q.m))}</p>` : `<button class="${q.er ? 'er' : ''}" data-a="mz" data-k="${k}">${echapper(enClair(q.m))} ▶</button>`)).join('')}</div>`
           : '');
     return;
   } else n = 'Calcul du parcours…';
@@ -59,14 +67,17 @@ function afficherMessages() {
       ? '<ul>' +
         [...new Set(L)]
           .slice(0, 3)
-          .map(x => '<li>' + echapper(x) + '</li>')
+          .map(x => '<li>' + echapper(enClair(x)) + '</li>')
           .join('') +
         (L.length > 3 ? `<li>et ${L.length - 3} autre(s)</li>` : '') +
         '</ul>' +
         (al && piece.el.length
           ? `<button data-a="aller" data-i="${al.i}" data-f="${al.f || ''}" style="margin-top:6px;width:100%">Aller à la case ${al.i + 1} ${SYMBOLES[piece.el[al.i].t]}</button>`
           : '')
-      : 'Profil correct';
+      : onglet === 'profil'
+        ? 'Profil correct'
+        : '';
+  if (n === ' ') m.innerHTML = '';
 }
 
 // matiere oubliee : on touche le message, on arrive au bon endroit avec une ligne rouge
@@ -123,6 +134,7 @@ function zoneDuMessage(q) {
 // Quand on touche un message : ouvre le bon écran et zoome sur l'endroit.
 function montrerMessage(q) {
   messagesOuverts = false;
+  opFiche = null;
   tousAngles = null;
   if (q.nm) {
     montage = { id: q.nm, v: String(posteLibre()) };
@@ -264,6 +276,7 @@ function recalculerTout() {
   sauvegarder();
   const ae = document.activeElement;
   if (ae && ae.matches('main input[type=text], main input[type=search]')) {
+    habiller();
     dessiner();
     afficherAvancement();
   } else afficherPage();
@@ -309,6 +322,17 @@ function afficherPage() {
   }
   afficherAvancement();
 }
+
+// Fait glisser la page : vers la gauche quand on avance dans les onglets, vers la droite quand on recule.
+function animerPage(sens) {
+  const m = $('#main');
+  m.classList.remove('avance', 'recule');
+  void m.offsetWidth; // sans cette lecture, le navigateur ne relance pas l'animation
+  m.classList.add(sens < 0 ? 'recule' : 'avance');
+}
+$('#main').addEventListener('animationend', e => {
+  if (e.target.id === 'main') e.target.classList.remove('avance', 'recule');
+});
 
 // Recalcule et réaffiche tout.
 function toutAfficher() {

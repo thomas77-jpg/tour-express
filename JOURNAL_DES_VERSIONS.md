@@ -1,5 +1,21 @@
 # Journal des versions
 
+## 1.31.0 (22/12/2026) : écrans plus clairs
+Le code G ne change pas : même calcul, mêmes programmes.
+- Guide de démarrage : quatre écrans à la première ouverture. Le bouton « ? » en haut le rouvre.
+- Onglets : coche verte sur les étapes finies (brut, profil, outils, usinage), et bouton « Suivant » vers l'étape d'après.
+- Profil : grosses touches Monter, Descendre, Mandrin, Pointe. Chaque trait de la bande montre sa cote. Le réglage du trait choisi est au-dessus des touches. Biais, arc, piquage, point et « tous les angles » sont dans « Plus », qui reste ouvert ou fermé comme on l'a laissé.
+- Profil : la pièce reste entière à l'écran, le trait choisi est en orange. Avant, tout ce qui venait après lui était caché. En cas d'erreur, le dessin s'arrête encore au trait choisi.
+- Annuler et Rétablir sont sur le dessin, en haut à droite.
+- Usinage : une ligne par opération avec son temps. On la touche pour ouvrir une fiche avec l'outil et les réglages principaux. « Plus de réglages » ouvre l'écran complet d'avant.
+- Usinage : les flèches pour déplacer une opération n'apparaissent qu'avec « Changer l'ordre ».
+- À l'écran, « OP10, OP20 » devient « Zone 1, Zone 2 ». Le programme garde OP10, OP20.
+- Une ébauche ou une finition faite avec un outil à gauche s'appelle « arrière » à l'écran.
+- « Parcours contrôlé » est remplacé par ce qui est vraiment vérifié : les trajets de la plaquette, pas le corps du porte-outil.
+- Le bouton Retour du téléphone ferme l'opération ouverte, sans quitter la pièce.
+- L'écran reste allumé sur Simulation et Code, si le navigateur le permet.
+- Petits mouvements : la page glisse, le profil et le trait choisi se dessinent. Désactivés si le téléphone demande moins d'animations.
+
 ## 1.30.1 (22/12/2026) : icône de l'appli
 - L'icône de l'écran d'accueil est maintenant le logo en couleurs sur fond clair. La précédente ressemblait trop à l'ancienne. Les fichiers ont changé de nom pour que le téléphone la remplace.
 

@@ -13,8 +13,9 @@
 </head>
 <body>
 <header>
-  <button id="logo" data-a="accueil" aria-label="Accueil"><img src="icones/logo-complet.svg" alt="Tour Express" width="131" height="30"></button>
+  <button id="logo" data-a="accueil" aria-label="Accueil"><img src="icones/logo-complet.svg" alt="Tour Express" width="114" height="26"></button>
   <select id="lib" aria-label="Pièce ouverte"></select>
+  <button id="aide" data-a="guide" aria-label="Revoir le guide">?</button>
   <button id="ouvrirMenu" data-a="menu" aria-label="Menu" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="4" d="M12 5v.01M12 12v.01M12 19v.01"/></svg></button>
   <div id="menu" hidden></div>
   <input type="file" id="file" accept=".json,.txt,application/json,text/plain" hidden>
@@ -27,11 +28,12 @@
     <div id="dessin">
       <canvas id="cv" role="img" aria-label="Dessin de la pièce"></canvas>
       <div id="lz"><button id="zp" aria-label="Agrandir"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15.5 15.5 21 21M10 7v6M7 10h6"/></svg></button><button id="zo" aria-label="Réduire" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15.5 15.5 21 21M7 10h6"/></svg></button><button id="z1" aria-label="Voir toute la pièce" hidden>Tout</button><span id="zt"></span></div>
-      <button id="cotes" data-a="cotes" aria-label="Afficher les cotes"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M21 5v14M3 12h18M7 9l-4 3 4 3M17 9l4 3-4 3"/></svg></button>
+      <div id="outilsDessin"><button id="undo" data-a="undo" aria-label="Annuler"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4"/></svg></button><button id="redo" data-a="redo" aria-label="Rétablir"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h4"/></svg></button><button id="cotes" data-a="cotes" aria-label="Afficher les cotes"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M21 5v14M3 12h18M7 9l-4 3 4 3M17 9l4 3-4 3"/></svg></button></div>
     </div>
     <div id="msg" role="status"></div>
   </div>
   <main id="main"></main>
+  <div id="suite" hidden></div>
 </div>
 <nav><div role="tablist" id="tabs"></div></nav>
 <script src="src/version.js"></script>
@@ -60,6 +62,7 @@
 <script src="src/interface/09_taches.js"></script>
 <script src="src/interface/10_accueil.js"></script>
 <script src="src/interface/11_fiche.js"></script>
+<script src="src/interface/12_guide.js"></script>
 <script src="src/interface/interface.js"></script>
 <script src="src/hors_ligne.js"></script>
 </body>

@@ -84,6 +84,15 @@ let numeroCalcul = 0;
 // Identifiant de l'opération ouverte dans l'assistant.
 let opOuverte = null;
 
+// Opération dont la fiche rapide est ouverte (la feuille qui monte du bas, dans Usinage).
+let opFiche = null;
+
+// Vrai juste à l'ouverture de la fiche : elle ne monte qu'une fois, pas à chaque recalcul.
+let ficheNeuve = false;
+
+// Vrai pendant « Changer l'ordre » des opérations.
+let enRangement = false;
+
 // Matière au début de chaque opération, pour revenir vite en arrière.
 let imagesSimu = [];
 
@@ -164,6 +173,10 @@ function ecrireChamp(k, v) {
     l = a.pop();
   a.reduce((o, b) => o[b] ?? (o[b] = {}), r)[l] = v;
 }
+
+// Champ en grand : le nom et sa précision à gauche, la valeur à droite.
+const champGrand = (k, nom, precision, ph = '') =>
+  `<label class="champ-grand"><span><b>${nom}</b><small>${precision}</small></span><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-n="${k}" value="${nombreTexte(lireChamp(k))}" placeholder="${echapper(ph)}"></label>`;
 
 // Champ de saisie d'un nombre.
 const champNombre = (k, l, u = 'mm', ph = '', pre = '') =>

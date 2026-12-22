@@ -37,6 +37,7 @@ const FICHIERS = [
   'src/interface/09_taches.js',
   'src/interface/10_accueil.js',
   'src/interface/11_fiche.js',
+  'src/interface/12_guide.js',
   'src/interface/interface.js',
   'src/hors_ligne.js',
   'icones/logo.svg',

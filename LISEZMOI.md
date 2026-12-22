@@ -44,7 +44,7 @@ src/moteur/                 les calculs (aucun affichage), dans l'ordre de charg
   02_resolution.js            calcul des cotes inconnues
   03_contour.js               chanfreins, rayons, gorges, dégagements, filetages, profil complet
   04_outils.js                plaquettes, forets, matières, outils par défaut, conditions de coupe
-  05_gamme.js                 gamme automatique, regroupement en OP10, OP20...
+  05_gamme.js                 gamme automatique, regroupement en OP10, OP20... (affichés « Zone 1, Zone 2 »)
   06_accessibilite.js         ce que la plaquette peut atteindre (angle de plongée, rayon de bec)
   07_points.js                points de départ et d'arrivée, matière restante
   08_parcours.js              parcours d'outil de chaque opération
@@ -66,6 +66,7 @@ src/interface/              les écrans, dans l'ordre de chargement :
   09_taches.js                lancement d'Automatique et d'Optimiser, cartes de résultat
   10_accueil.js               accueil, bibliothèque de pièces, partage, paramètres
   11_fiche.js                 fiche de réglage, dessin des porte-outils, liste des écrans
+  12_guide.js                 guide de démarrage, écran gardé allumé
   interface.js                démarrage, gestes et boutons (chargé en dernier)
 anciennes_versions/         la version d'avant, pour pouvoir revenir en arrière
 tests/                      banc de test (voir plus bas)

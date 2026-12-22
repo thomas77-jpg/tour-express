@@ -23,6 +23,10 @@ const TRACES = {
   sim: 'M7 4l12 8-12 8z',
   code: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
   plus: 'M12 5v14M5 12h14',
+  moins: 'M5 12h14',
+  angles: 'M3 20v-7l4-4h5V6l3-3h6M4.5 5.5h3M6 4v3',
+  fermer: 'M6 6l12 12M18 6L6 18',
+  ordre: 'M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4',
   annuler: 'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4',
   retablir: 'M16 5l4 4-4 4M20 9H10a5 5 0 0 0 0 10h4',
   menu: 'M12 5v.01M12 12v.01M12 19v.01',
@@ -71,8 +75,58 @@ function afficherEntete() {
     .join('');
   $('#tabs').innerHTML = ONGLETS.map(
     ([id, nom]) =>
-      `<button role="tab" data-tab="${id}" aria-selected="${id === onglet}">${icone(id)}<span>${nom}</span></button>`,
+      `<button role="tab" data-tab="${id}" aria-selected="${id === onglet}">${icone(id)}<span>${nom}</span><i class="fait" hidden>${icone('coche')}</i></button>`,
   ).join('');
+}
+
+// Étapes terminées, pour les coches des onglets. Pendant un calcul, on garde la réponse d'avant.
+let usinagePret = { id: null, bon: false, code: false };
+function etapesFaites() {
+  if (usinagePret.id !== piece.id || parcours || !piece.ops.length)
+    usinagePret = {
+      id: piece.id,
+      bon: !!controle && !!piece.ops.length && !controle.E.length && !piece.ops.some(operationEnErreur),
+      code: !!piece.ops.length && !codeBloque(),
+    };
+  return {
+    brut: piece.brut.d > 0,
+    profil: !contour.E.length && contour.turn.length > 0,
+    outils: piece.ops.length ? piece.ops.every(o => outilParId(o.tool) && !outilParId(o.tool).nm) : outilsMontes().length > 0,
+    ops: usinagePret.bon,
+  };
+}
+
+// Où mène le bouton « Suivant » : [onglet, nom], ou null si l'étape n'est pas finie.
+function etapeSuivante(faites) {
+  switch (onglet) {
+    case 'brut':
+      return faites.brut ? ['profil', 'Profil'] : null;
+    case 'profil':
+      return faites.profil && !tousAngles ? ['ops', 'Usinage'] : null;
+    case 'outils':
+      return outilOuvert ? null : ['ops', 'Usinage'];
+    case 'ops':
+      return opOuverte || opFiche || ajoutOuvert || enRangement || !usinagePret.code ? null : ['sim', 'Simulation'];
+    case 'sim':
+      return usinagePret.code ? ['code', 'Code'] : null;
+  }
+  return null;
+}
+
+// Coches des onglets, bouton « Suivant », boutons posés sur le dessin.
+function majEtapes() {
+  const faites = etapesFaites(),
+    suite = etapeSuivante(faites),
+    S = $('#suite');
+  document.querySelectorAll('#tabs [data-tab]').forEach(b => (b.lastElementChild.hidden = !faites[b.dataset.tab]));
+  S.hidden = !suite;
+  if (suite) {
+    const t = `<button data-a="suite" data-v="${suite[0]}">Suivant : ${suite[1]}${icone('fleche')}</button>`;
+    if (S.innerHTML !== t) S.innerHTML = t;
+  }
+  $('#outilsDessin').hidden = onglet !== 'profil';
+  $('#undo').disabled = !historique.length;
+  $('#redo').disabled = !annulations.length;
 }
 
 // Règle ce qui est visible selon l'onglet. Appelé avant chaque affichage de page.
@@ -80,7 +134,9 @@ function habiller() {
   document.body.dataset.onglet = onglet;
   document.body.classList.toggle('avec-dessin', dessinVisible());
   $('#ret').hidden = !(onglet === 'ops' && opOuverte);
-  $('#cotes').hidden = onglet !== 'profil';
+  document.body.classList.toggle('fiche-ouverte', onglet === 'ops' && !!opFiche);
+  majEtapes();
+  garderEcranAllume();
   $('#cotes').setAttribute('aria-pressed', donnees.cotes !== false);
   const m = $('#menu');
   m.hidden = !menuOuvert;
@@ -94,17 +150,20 @@ function habiller() {
 // ---------- profil
 
 const SENS_TOUCHE = { r: 0, dr: 45, d: 90, dl: 135, l: 180, ul: 225, u: 270, ur: 315 };
+const NOMS_TOUCHES = { l: 'Vers le mandrin', r: 'Vers la pointe', ul: 'Biais haut gauche', ur: 'Biais haut droite', dl: 'Biais bas gauche', dr: 'Biais bas droite' };
 const toucheProfil = (t, nom, fonction) =>
-  `<button data-a="add" data-t="${t}" ${fonction ? 'class="f"' : ''} aria-label="${nom}">${t in SENS_TOUCHE ? icone('fleche', SENS_TOUCHE[t]) : icone(t)}${fonction ? `<small>${nom}</small>` : ''}</button>`;
+  `<button data-a="add" data-t="${t}" ${fonction ? 'class="f"' : ''} aria-label="${NOMS_TOUCHES[t] || nom}">${t in SENS_TOUCHE ? icone('fleche', SENS_TOUCHE[t]) : icone(t)}${fonction ? `<small>${nom}</small>` : ''}</button>`;
 
+// Les quatre directions de tous les jours en grand, les cinq formes en dessous. « Plus » garde le reste ;
+// l'appli se souvient s'il était ouvert.
 function pageProfil() {
-  const T = toucheProfil;
-  return `${bandeElements()}${htmlTrouOublie()}<div class="keys">
-${T('ul', 'Cône haut gauche')}${T('u', 'Monter')}${T('ur', 'Cône haut droite')}${T('C', 'Chanfrein', 1)}${T('R', 'Rayon', 1)}
-${T('l', 'Vers le mandrin')}${T('A', 'Arc')}${T('r', 'Vers la face')}${T('T', 'Filetage', 1)}${T('G', 'Gorge', 1)}
-${T('dl', 'Cône bas gauche')}${T('d', 'Descendre')}${T('dr', 'Cône bas droite')}${T('N', 'Piquage', 1)}${T('P', 'Point', 1)}</div>
-<div class="barre"><button data-a="undo" ${historique.length ? '' : 'disabled'}>${icone('annuler')}Annuler</button><button data-a="redo" ${annulations.length ? '' : 'disabled'}>${icone('retablir')}Rétablir</button><button data-a="ta" aria-pressed="${!!tousAngles}">Tous les angles</button></div>
-${tousAngles ? htmlTousAngles() : htmlElement()}<p class="hint">La touche s'ajoute après l'élément choisi. Laisse une cote vide si elle n'est pas sur le plan : elle se calcule.</p>`;
+  const T = toucheProfil,
+    plus = !!donnees.plusTouches;
+  return `${bandeElements()}${htmlTrouOublie()}${tousAngles ? htmlTousAngles() : htmlElement()}
+<div class="keys sens">${T('u', 'Monter', 1)}${T('d', 'Descendre', 1)}${T('l', 'Mandrin', 1)}${T('r', 'Pointe', 1)}</div>
+<div class="keys">${T('C', 'Chanfrein', 1)}${T('R', 'Rayon', 1)}${T('T', 'Filetage', 1)}${T('G', 'Gorge', 1)}<button class="f" data-a="plusTouches" aria-expanded="${plus}">${icone(plus ? 'moins' : 'plus')}<small>${plus ? 'Moins' : 'Plus'}</small></button></div>
+${plus ? `<div class="keys quatre">${T('ul', 'Biais', 1)}${T('ur', 'Biais', 1)}${T('dl', 'Biais', 1)}${T('dr', 'Biais', 1)}${T('A', 'Arc', 1)}${T('N', 'Piquage', 1)}${T('P', 'Point', 1)}<button class="f" data-a="ta" aria-pressed="${!!tousAngles}">${icone('angles')}<small>Angles</small></button></div>` : ''}
+<p class="hint">Le trait s'ajoute après celui qui est choisi. Laisse une cote vide si elle n'est pas sur le plan : elle se calcule.</p>`;
 }
 
 // ---------- brut
@@ -335,21 +394,55 @@ function descriptionUsinage(o) {
   return '';
 }
 
-// Carte d'un usinage dans la gamme : numéro, ce qu'il fait, outil, temps, état.
-function carteUsinage(u, i, U) {
+// Nom d'une opération à l'écran. Avec un outil à gauche, elle travaille derrière un épaulement.
+const nomUsinage = o => OPERATIONS[o.k][0].replace(/ (extérieure|intérieure)$/, (tout, cote) => (opAGauche(o) ? ' arrière' + (cote === 'intérieure' ? ' intérieure' : '') : tout));
+
+// Ce que fait une opération : sa zone si elle est limitée, sinon une description.
+const detailUsinage = (o, seule) =>
+  [((o.pa || o.pb) && texteDepartArrivee(o)) || (seule ? descriptionUsinage(o) : texteDepartArrivee(o)), texteTravailGorge(o)].filter(Boolean).join(' · ');
+
+// Nom d'une opération du parcours, comme dans Usinage : « Ébauche arrière (zone 2) ».
+const nomParcours = x => enClair(x.lib).replace(OPERATIONS[x.o.k][0], nomUsinage(x.o));
+
+const texteOutil = t => (t ? (t.nm ? 'Non monté : ' : 'T' + t.t + ' ') + echapper(t.nom) : 'Aucun outil');
+
+// Une ligne de la gamme : numéro, outil, nom, temps. On la touche pour ouvrir ses réglages.
+function ligneUsinage(u, i, U) {
   const o = u.ops[0],
     t = outilParId(o.tool),
     plusieurs = u.ops.length > 1,
     erreur = u.ops.some(operationEnErreur),
     fait = !erreur && controle && u.ops.every(q => parcours.ops.some(x => x.o === q)),
-    temps = tempsUsinage(u),
-    zone = !plusieurs && (o.pa || o.pb) ? texteDepartArrivee(o) : '',
-    detail = [zone || descriptionUsinage(o), !plusieurs && texteTravailGorge(o)].filter(Boolean).join(' · ');
-  return `<div class="el op ${OPERATIONS[o.k][1]} ${o.k[0] === 'f' && o.k !== 'face' ? 'finition' : ''}">
-<div class="op-ligne"><b class="num">${i + 1}</b><button class="lig" data-a="opn" data-id="${o.id}"><b>${OPERATIONS[o.k][0]}</b>${detail ? `<small>${detail}</small>` : ''}<small class="${!t || t.nm ? 'mal' : ''}">${t ? (t.nm ? 'Non monté : ' : 'T' + t.t + ' ') + echapper(t.nom) : 'Aucun outil'}${temps ? ' · ' + temps : ''}</small></button>
-<span class="etat ${erreur ? 'mauvais' : fait ? 'bon' : ''}" role="img" aria-label="${erreur ? 'À corriger' : fait ? 'Contrôlé' : 'Pas encore calculé'}">${erreur ? '!' : fait ? icone('coche') : '…'}</span></div>
-${plusieurs ? `<div class="sops">${u.ops.map((q, j) => `<button data-a="opn" data-id="${q.id}" ${operationEnErreur(q) ? 'class="bad"' : ''}><b>OP${10 * (j + 1)}</b><span>${[texteTravailGorge(q), texteDepartArrivee(q)].filter(Boolean).join(' · ')}</span></button>`).join('')}</div>` : ''}
-<div class="ouv"><button data-a="opn" data-id="${o.id}">Ouvrir</button>${OPS_AVEC_CURSEUR.includes(o.k) ? `<button data-a="zone" data-id="${o.id}" aria-label="Ajouter une OP">+ OP</button>` : ''}<button class="carre" data-a="up" data-i="${i}" aria-label="Monter" ${i ? '' : 'disabled'}>${icone('haut')}</button><button class="carre" data-a="dn" data-i="${i}" aria-label="Descendre" ${i < U.length - 1 ? '' : 'disabled'}>${icone('bas')}</button></div></div>`;
+    detail = plusieurs ? u.ops.length + ' zones' : detailUsinage(o, true);
+  return `<div class="op ${erreur ? 'faux' : fait ? 'bon' : ''}"><div class="op-ligne"><button class="lig" data-a="opn" data-id="${o.id}"><b class="num">${i + 1}</b>${t && !enRangement ? dessinOutil(t, 38) : ''}<span><b>${nomUsinage(o)}</b><small class="${!t || t.nm ? 'mal' : ''}">${texteOutil(t)}${detail ? ' · ' + detail : ''}</small></span>${
+    enRangement ? '' : erreur ? '<i class="etat mauvais" role="img" aria-label="À corriger">!</i>' : `<i class="temps">${fait ? tempsUsinage(u) : '…'}</i>`
+  }</button>${enRangement ? `<button class="carre" data-a="up" data-i="${i}" aria-label="Monter" ${i ? '' : 'disabled'}>${icone('haut')}</button><button class="carre" data-a="dn" data-i="${i}" aria-label="Descendre" ${i < U.length - 1 ? '' : 'disabled'}>${icone('bas')}</button>` : ''}</div>
+${plusieurs && !enRangement ? `<div class="sops">${u.ops.map((q, j) => `<button data-a="opn" data-id="${q.id}" class="${operationEnErreur(q) ? 'bad' : ''}"><b>Zone ${j + 1}</b><span>${detailUsinage(q)}</span></button>`).join('')}</div>` : ''}</div>`;
+}
+
+// Fiche rapide d'une opération : elle monte du bas, avec l'outil et les deux ou trois réglages
+// qu'on change le plus souvent. « Plus de réglages » ouvre l'assistant complet.
+const REGLAGES_RAPIDES = ['vc', 'f', 'ap', 'pas'];
+function htmlFicheOperation(o, i) {
+  const nu = numeroOperation(piece.ops, o),
+    t = outilParId(o.tool),
+    d = conditionsParDefaut(piece, o, t),
+    k = 'ops.' + i,
+    neuve = ficheNeuve,
+    champs = REGLAGES_RAPIDES.filter(c => c in d && !(o.tr === 'fin' && c === 'pas')).map(c =>
+      champGrand(k + '.c.' + c, c === 'ap' && (o.k === 'text' || o.k === 'tint') ? 'Première passe' : LIBELLES_CONDITIONS[c][0], LIBELLES_CONDITIONS[c][1], nombreTexte(d[c])),
+    );
+  ficheNeuve = false;
+  if (o.k === 'perc')
+    champs.unshift(champGrand(k + '.prof', 'Profondeur', 'mm', nombreTexte(Math.max(0, ...contour.raw.filter((q, j) => contour.side(j) === 'int').map(q => -q.p0.z)) || null) || '?'));
+  const erreurs = [...new Set(listeMessages.filter(m => m.er && m.op === o.id).map(m => enClair(m.m)))];
+  return `<div class="voile ${neuve ? 'neuve' : ''}"><button class="voile-fond" data-a="finFiche" aria-label="Fermer la fiche"></button><div class="feuille" role="dialog" aria-label="Réglages de l'opération">
+<div class="feuille-tete"><div><h2>${nu.n}. ${nomUsinage(o)}${nu.m > 1 ? ', zone ' + (piece.ops.filter(q => q.u && q.u === o.u).indexOf(o) + 1) : ''}</h2><small>${detailUsinage(o, true)}</small></div><button class="carre" data-a="finFiche" aria-label="Fermer">${icone('fermer')}</button></div>
+${erreurs.map(m => `<p class="mal">${echapper(m)}</p>`).join('')}
+<div class="feuille-outil">${t ? dessinOutil(t, 44) : ''}<b class="${!t || t.nm ? 'mal' : ''}">${texteOutil(t)}</b><button data-a="detail" data-v="Outil">Changer</button></div>
+${champs.join('')}<p class="hint">En gris : valeur automatique.</p>
+<div class="feuille-liens"><button data-a="detail" data-v="Conditions">+ Plus de réglages</button><button class="del" data-a="oterOp" data-i="${i}">${confirmation ? 'Confirmer' : 'Enlever'}</button></div>
+<div class="feuille-bas"><button data-a="voirOp" data-id="${o.id}" ${controle && parcours.ops.some(x => x.o === o) ? '' : 'disabled'}>Voir en simulation</button><button class="pri" data-a="finFiche">C'est bon</button></div></div></div>`;
 }
 
 const FAMILLES = [
@@ -364,15 +457,24 @@ function pageUsinage() {
   if (i >= 0) return htmlAssistant(piece.ops[i], i);
   if (ajoutOuvert)
     return `<button class="retour" data-a="noaj">${icone('retour')}Usinage</button><h2>Ajouter une opération</h2>${FAMILLES.map(([n, k]) => `<h3>${n}</h3><div class="types">${k.map(q => `<button data-a="type" data-k="${q}">${OPERATIONS[q][0]}</button>`).join('')}</div>`).join('')}`;
-  const manquants = nomsManquants(),
-    pret = !contour.E.length && contour.turn.length > 0;
-  return `<div class="titre"><h2>${icone('ops')}Usinage</h2><button class="auto" data-a="auto" ${pret && !travail ? '' : 'disabled'}>${ETINCELLE}Automatique</button></div>
-${!pret ? '<p class="mal">Termine d\'abord le profil.</p>' : !piece.ops.length ? "<p>La gamme est vide. « Automatique » la remplit d'après le profil, ou ajoute tes opérations une par une.</p>" : manquants.length ? `<p class="alerte">Pas encore prévu : ${manquants.join(', ').toLowerCase()}.</p>` : ''}
-${htmlOutilsChanges()}${htmlTrouOublie()}${htmlTravail()}${htmlBilan()}
-${regrouperEnUnites(piece.ops).map(carteUsinage).join('')}
-<div class="row"><button data-a="aj">${icone('plus')}Ajouter une opération</button>${piece.ops.length ? `<button class="pri" data-a="optimiser" ${travail || codeBloque() || controle.E.length ? 'disabled' : ''}>${icone('baguette')}Optimiser</button>` : ''}</div>
-${piece.ops.length ? champCase('vite', 'Rouler plus vite à vide') + '<p class="hint">Même trajectoire, vitesse plus grande seulement là où l\'outil est loin de la matière.</p>' : ''}
-${piece.ops.length ? `<div class="row"><button class="del" data-a="vide">${confirmation ? 'Confirmer : vider la gamme' : 'Vider la gamme'}</button></div>` : ''}`;
+  const pret = !contour.E.length && contour.turn.length > 0,
+    avis = htmlOutilsChanges() + htmlTrouOublie() + htmlTravail() + htmlBilan();
+  if (!pret && !piece.ops.length)
+    return `<div class="depart-usinage"><h2>Usinage</h2><p>Il faut d'abord un profil complet.</p><button class="pri grand" data-a="suite" data-v="profil">Aller au profil</button></div>`;
+  if (!piece.ops.length)
+    return `${avis}<div class="depart-usinage"><h2>Comment on l'usine ?</h2><p>L'appli choisit les opérations et les outils de ta tourelle. Tu peux tout changer après.</p>
+<button class="pri grand auto" data-a="auto" ${travail ? 'disabled' : ''}>${ETINCELLE}Automatique</button><button class="grand" data-a="aj">Choisir moi-même</button></div>`;
+  const U = regrouperEnUnites(piece.ops),
+    manquants = nomsManquants(),
+    fiche = piece.ops.findIndex(o => o.id === opFiche),
+    total = controle ? dureeTexte(controle.tm.reduce((a, b) => a + b[0] + b[1], 0)) : '';
+  return `<div class="titre"><h2>${U.length} opération${U.length > 1 ? 's' : ''}</h2><b id="tempsTotal">${total}</b></div>
+<div class="trois"><button class="pri" data-a="auto" ${pret && !travail ? '' : 'disabled'}>Automatique</button><button data-a="optimiser" ${travail || codeBloque() || controle.E.length ? 'disabled' : ''}>Optimiser</button><button data-a="ranger" aria-pressed="${enRangement}">${enRangement ? 'Terminé' : "Changer l'ordre"}</button></div>
+${!pret ? '<p class="mal">Termine d\'abord le profil.</p>' : manquants.length ? `<p class="alerte">Pas encore prévu : ${manquants.join(', ').toLowerCase()}.</p>` : ''}
+${avis}
+<div class="gamme">${U.map(ligneUsinage).join('')}<button class="ajouter" data-a="aj">${icone('plus')}Ajouter une opération</button></div>
+${champCase('vite', 'Rouler plus vite à vide')}<p class="hint">Même trajectoire, vitesse plus grande seulement là où l'outil est loin de la matière.</p>
+<div class="row"><button class="del" data-a="vide">${confirmation && !opFiche ? 'Confirmer : vider la gamme' : 'Vider la gamme'}</button></div>${fiche >= 0 ? htmlFicheOperation(piece.ops[fiche], fiche) : ''}`;
 }
 
 // ---------- simulation
@@ -400,13 +502,16 @@ function tempsEcoule(n, part) {
 }
 const montre = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
+// Bouton des écrans vides : pas de cul-de-sac.
+const versUsinage = () => (parcours && !parcours.E.length && piece.ops.length && !controle ? '' : '<button class="pri grand" data-a="suite" data-v="ops">Aller à Usinage</button>');
+
 function pageSimulation() {
   if (!controle)
-    return `<h2>${icone('sim')}Simulation</h2><p>${!piece.ops.length ? "Choisis d'abord tes opérations dans l'onglet Usinage." : parcours && !parcours.E.length ? 'Calcul en cours…' : "Corrige d'abord les points signalés."}</p>`;
+    return `<h2>${icone('sim')}Simulation</h2><p>${!piece.ops.length ? "Choisis d'abord comment usiner la pièce." : parcours && !parcours.E.length ? 'Calcul en cours…' : "Corrige d'abord les points signalés."}</p>${versUsinage()}`;
   return `<div class="lecteur"><input type="range" id="rg" min="0" max="${controle.mv.length}" value="${rangMouvement}" aria-label="Avancement">
 <div class="commandes"><button data-a="debut" aria-label="Revenir au début">${icone('debut')}</button><button data-a="st" data-v="-1" aria-label="Pas arrière">${icone('arriere')}</button><button class="pri" data-a="play" id="pl" aria-label="Lecture">${icone('sim')}</button><button data-a="st" data-v="1" aria-label="Pas avant">${icone('avant')}</button><button data-a="toutfini" aria-label="Aller à la fin">${icone('finir')}</button></div>
 <div class="horloge"><span id="tps"></span><div class="seg">${VITESSES.map(v => `<button data-a="vit" data-v="${v}" aria-pressed="${(donnees.vit || 1) === v}">×${nombreTexte(v)}</button>`).join('')}</div></div></div>
-<div id="now"></div><h3>Temps par opération</h3><ul class="ops">${parcours.ops.map((o, i) => `<li><button data-a="go" data-v="${i}"><span>${o.num.n}. ${o.lib}</span><span>${dureeTexte(controle.tm[i][0] + controle.tm[i][1])}</span></button></li>`).join('')}</ul>
+<div id="now"></div><h3>Temps par opération</h3><ul class="ops">${parcours.ops.map((o, i) => `<li><button data-a="go" data-v="${i}"><span>${o.num.n}. ${nomParcours(o)}</span><span>${dureeTexte(controle.tm[i][0] + controle.tm[i][1])}</span></button></li>`).join('')}</ul>
 <p><b>Total : ${dureeTexte(controle.tm.reduce((a, b) => a + b[0] + b[1], 0))}</b>, sans les changements d'outil.</p>`;
 }
 
@@ -414,7 +519,7 @@ function afficherAvancement() {
   const n = $('#now');
   if (!n || !controle) return;
   const m = mouvementCourant();
-  n.textContent = m ? parcours.ops[m.n].lib + ' | ' + programme.L[m.i] : 'Départ : brut';
+  n.textContent = m ? nomParcours(parcours.ops[m.n]) + ' | ' + programme.L[m.i] : 'Départ : brut';
   $('#rg').value = rangMouvement;
   $('#tps').textContent = montre(tempsEcoule(rangMouvement, fraction)) + ' / ' + montre(tempsEcoule(controle.mv.length, 0));
   const b = $('#pl');
@@ -429,12 +534,12 @@ function afficherAvancement() {
 
 function pageCode() {
   const attente = !piece.ops.length
-    ? "Choisis d'abord tes opérations dans l'onglet Usinage."
+    ? "Choisis d'abord comment usiner la pièce."
     : parcours && !parcours.E.length && !controle
       ? 'Calcul en cours…'
       : 'Le code sera disponible quand les points signalés en rouge seront corrigés.';
   const code = codeBloque()
-    ? `<p>${attente}</p>${controle && controle.E.length && !alertesNonMontes().length ? '<button class="del large" data-a="force">Sortir le code quand même</button>' : ''}`
+    ? `<p>${attente}</p>${versUsinage()}${controle && controle.E.length && !alertesNonMontes().length ? '<button class="del large" data-a="force">Sortir le code quand même</button>' : ''}`
     : `${programme.warn.length ? `<div class="el avert"><ul>${programme.warn.map(w => `<li>${echapper(w)}</li>`).join('')}</ul></div>` : ''}
 <div class="row"><button data-a="copy" id="cp">Copier le code</button><button class="pri" data-a="dl">${icone('exporter')}Exporter</button></div>
 <p class="hint">${programme.L.length} lignes. À relire, puis à passer à vide en bloc à bloc avant d'usiner.</p><pre id="pre">${programme.L.map(l => `<div class="${l[0] === '(' ? 'c' : ''}">${echapper(l)}</div>`).join('')}</pre>`;
