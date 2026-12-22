@@ -120,6 +120,7 @@ function copierPiece(p) {
   q.id = nouvelIdPiece();
   q.nom = nomLibre(p.nom + ' (copie)');
   delete q.fav;
+  delete q.no; // un autre programme, un autre numéro
   donnees.p.push(q);
   ouvrirPiece(q, 'profil');
   annoncer('« ' + q.nom + ' » créée');
@@ -269,9 +270,19 @@ const pageCharger = () =>
 
 // ---------- paramètres
 
+// Point où la tourelle change d'outil, le même pour toutes les pièces.
+function htmlDegagement() {
+  if (donnees.post !== 'haas' && donnees.post !== 'fanuc') return '';
+  const g53 = donnees.machine.mode === 'g53',
+    // clavier complet : une position machine est souvent négative
+    champ = (k, nom, ph) => champNombre('@machine.' + k, nom, 'mm', ph).replace('inputmode="decimal"', 'inputmode="text"');
+  return `<h3>Point de changement d'outil</h3><div class="el lignes">${champListe('@machine.mode', 'Compté depuis', [['piece', 'pièce (G54)'], ['g53', 'machine (G53)']])}${champ('x', 'X (Ø)', g53 ? 'à remplir' : '200')}${champ('z', 'Z', g53 ? 'à remplir' : '100')}</div>
+<p class="hint">${g53 ? (estNombre(donnees.machine.x) && estNombre(donnees.machine.z) ? "La tourelle y va aussi au début du programme, avant le premier outil. X d'abord, puis Z. Vérifie ces valeurs à vide, rapides réduits." : 'Mets la tourelle où tu veux changer d\'outil et recopie la position <b>machine</b> affichée sur la commande, avec le signe. En attendant, le programme garde X200 Z100 depuis la pièce.') : "Attention : ce point bouge avec l'origine pièce. Avec une pièce longue ou courte, la tourelle ne change pas d'outil au même endroit."}</p>`;
+}
+
 const pageParametres = () =>
   `${retourAccueil()}<h2>${icone('reglages')}Paramètres</h2>
-<h3>Machine</h3><div class="el lignes">${champListe('@post', 'Commande', Object.entries(COMMANDES))}${champNombre('@nmaxDefaut', 'Broche maxi des nouvelles pièces', 'tr/min', '3000')}</div>
+<h3>Machine</h3><div class="el lignes">${champListe('@post', 'Commande', Object.entries(COMMANDES))}${champNombre('@nmaxDefaut', 'Broche maxi des nouvelles pièces', 'tr/min', '3000')}</div>${htmlDegagement()}
 <h3>Affichage</h3><div class="el">${champCase('@sansAccueil', "Ouvrir directement la dernière pièce, sans l'accueil")}</div>
 <h3>Mes pièces</h3><div class="el"><p>Tout est enregistré sur cet appareil${sauvegardeOk ? '' : ' <b class="mal">(enregistrement impossible en ce moment)</b>'}. Dernière copie : <b>${donnees.sauveLe ? quand(donnees.sauveLe) : 'jamais'}</b>.</p>
 <div class="row"><button data-a="exp">${icone('exporter')}Tout copier dans un fichier</button><button data-a="imp">${icone('importer')}Importer</button></div></div>

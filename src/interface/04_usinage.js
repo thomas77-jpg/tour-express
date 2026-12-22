@@ -156,6 +156,7 @@ function htmlAssistant(o, i) {
                 ['brise', 'brise-copeaux'],
                 ['debour', 'débourrage complet'],
               ])) +
+          (o.k === 'tronc' ? champNombre(k + '.c.nf', 'Broche quand la pièce se détache', 'tr/min', String(CHUTE.broche)) + champNombre(k + '.c.ff', 'Avance à ce moment', 'mm/tr', nombreTexte(Math.max(0.03, Math.round(conditionsOperation(piece, o, t).f * 60) / 100))) : '') +
           (o.k === 'tronc' || o.k === 'dext' ? '' : champNombre(k + '.c.tmp', 'Temporisation au fond', 'tours', 'aucune'))
         : ''
     }${o.k === 'text' || o.k === 'tint' ? champsFiletage(o, k) : ''}${

@@ -14,8 +14,8 @@ function relireProgramme(lignes, liens, piece, parcours) {
     correction = 0,
     opCourante = -1;
   const origine = {
-    x: (estNombre(piece.degX) ? piece.degX : 200) / 2,
-    z: estNombre(piece.degZ) ? piece.degZ : 100,
+    x: degagementPiece(piece).x / 2,
+    z: degagementPiece(piece).z,
   };
   x = origine.x;
   z = origine.z;
@@ -37,7 +37,7 @@ function relireProgramme(lignes, liens, piece, parcours) {
       rangOp < 0 ||
       ligne[0] === '(' ||
       ligne[0] === '%' ||
-      (/^(T|N|M|O|G50|G54|G9|G80|G0G53|G21)/.test(ligne) && !/^G95S/.test(ligne)) ||
+      (/^(T|N|M|O|G50|G54|G9|G80|G0G53|G53|G21)/.test(ligne) && !/^G95S/.test(ligne)) ||
       /^G9/.test(ligne)
     )
       return;
@@ -536,7 +536,8 @@ function controlerProgramme(piece, parcours, programme) {
     if (m.k === 'rap') temps[m.n][1] += (L / 15000) * 60;
     else {
       const x = Math.max(0.5, Math.abs((m.x0 + m.x1) / 2)),
-        n = o.rpm ? o.n0 : Math.min(o.nmax, (o.c.vc * 1000) / Math.PI / 2 / x);
+        impose = (o.M[(programme.M[m.i] || [])[1]] || {}).tr,
+        n = impose ? impose : o.rpm ? o.n0 : Math.min(o.nmax, (o.c.vc * 1000) / Math.PI / 2 / x);
       temps[m.n][0] += (((m.k === 'tap' ? 2 : 1) * L) / Math.max(1e-6, (m.f || 0.1) * n)) * 60;
     }
     const mz0 = zMini;

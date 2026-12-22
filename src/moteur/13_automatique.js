@@ -103,6 +103,36 @@ function ajusterOutilsGorge(ops, contour, outils, manques) {
   });
 }
 
+// La barre d'alésage doit entrer dans le trou percé. Prend un foret assez gros s'il y en a un dans la liste,
+// sinon dit lequel il faut. Si le Ø mini de la barre n'est pas rempli, « barre » le demande.
+function ajusterForet(ops, contour, piece, outils, bilan) {
+  const perces = ops.filter(o => o.k === 'perc'),
+    trouver = o => outils.find(t => t.id === o.tool),
+    barres = ops.filter(o => o.k === 'rint' || o.k === 'fint').map(trouver).filter(Boolean),
+    rayons = contour.turn.filter(s => coteDuSegment(contour, s) === 'int').flatMap(s => polyligne([s]).map(p => p.x)).filter(x => x > 0.01),
+    foret = perces.length === 1 && trouver(perces[0]);
+  if (!foret || !barres.length || !rayons.length || piece.brut.d0 > 0) return ops;
+  const inconnue = barres.find(t => !(t.dmin > 0));
+  if (inconnue) bilan.barre = { id: inconnue.id, t: inconnue.t, nom: inconnue.nom, trou: foret.dia };
+  const barre = barres.reduce((a, t) => ((t.dmin || 0) > (a.dmin || 0) ? t : a)),
+    mini = (barre.dmin || 0) + 0.4,
+    maxi = 2 * Math.min(...rayons) - 0.4 + 1e-9;
+  if (!(barre.dmin > 0) || foret.dia >= mini - 1e-9) return ops;
+  const mieux = outils
+    .filter(t => t.k === 'foret' && ['hss', 'carb', 'plaq'].includes(t.ft) && t.dia >= mini - 1e-9 && t.dia <= maxi)
+    .sort((a, b) => !!a.nm - !!b.nm || b.dia - a.dia)[0];
+  if (mieux) return ops.map(o => (o === perces[0] ? { ...o, tool: mieux.id, c: {} } : o));
+  const raison = 'T' + barre.t + ' ' + barre.nom + ' demande un trou de Ø' + formatNombre(barre.dmin) + ' mini';
+  if (mini > maxi) bilan.manques.push({ nom: "Barre d'alésage plus petite", raison: raison + ', la pièce a un trou de Ø' + formatNombre(2 * Math.min(...rayons)) });
+  else {
+    const dia = Math.min(Math.floor(maxi * 10) / 10, Math.ceil(mini)),
+      ft = dia > 20 ? 'plaq' : 'hss',
+      nom = FORETS[ft][0] + ' Ø' + formatNombre(dia);
+    bilan.manques.push({ nom, raison, outil: { k: 'foret', cote: 'axe', nom, m: 3, ft, dia, pt: FORETS[ft][1] } });
+  }
+  return ops;
+}
+
 const nouvelIdOp = () => 'r' + Math.random().toString(36).slice(2, 9);
 
 // Essaie un outil en reprise, juste après la dernière opération du même type.
@@ -182,6 +212,7 @@ function* gammeComplete(pieceRecue, outils) {
   const parPreference = [...montes, ...outils.filter(t => t.nm)];
   let piece = { ...piece0, ops: ajouterManquantes(piece0, contour, parPreference) };
   piece.ops = ajusterOutilsGorge(piece.ops, contour, parPreference, bilan.manques);
+  piece.ops = ajusterForet(piece.ops, contour, piece, parPreference, bilan);
   bilan.ops = piece.ops;
   bilan.ajouts = piece.ops
     .filter(o => !piece0.ops.includes(o) || (sansOutil.includes(o) && outils.some(t => t.id === o.tool)))

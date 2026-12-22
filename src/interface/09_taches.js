@@ -49,7 +49,7 @@ function lancerAutomatique() {
   lancerTache(gammeComplete(JSON.parse(JSON.stringify(piece)), outilsDeLaPiece()), r => {
     const change = r.ajouts.length || r.reprises.length;
     if (change) piece.ops = r.ops;
-    bilan = { type: 'auto', piece: piece.id, ajouts: r.ajouts, reprises: r.reprises, manques: r.manques, gorge: r.gorge, gammeAvant: change ? gammeAvant : null };
+    bilan = { type: 'auto', piece: piece.id, ajouts: r.ajouts, reprises: r.reprises, manques: r.manques, barre: r.barre, gorge: r.gorge, gammeAvant: change ? gammeAvant : null };
     if (r.gorge) bilan.etat = etatPiece();
     toutAfficher();
   });
@@ -107,7 +107,9 @@ function htmlBilanAuto() {
       }</div>`,
     )
     .join('');
-  return `<div class="el bilan">${L.length ? `<ul>${L.join('')}</ul>` : ''}${manque}${choix ? htmlChoixReste() : ''}${gammeAvant || !choix ? `<div class="row">${gammeAvant ? '<button data-a="annulerAuto">Annuler tout</button>' : ''}${choix ? '' : '<button data-a="fermerBilan">OK</button>'}</div>` : ''}</div>`;
+  const b = bilan.barre,
+    barre = b ? `<div class="manque"><b>Ta barre T${b.t} entre dans un trou de Ø${nombreTexte(b.trou)} ?</b><small>Son Ø mini n'est pas rempli. Avec lui, l'appli choisit le bon foret.</small><button data-a="ouvrirOutil" data-id="${b.id}">Remplir son Ø mini</button></div>` : '';
+  return `<div class="el bilan">${L.length ? `<ul>${L.join('')}</ul>` : ''}${manque}${barre}${choix ? htmlChoixReste() : ''}${gammeAvant || !choix ? `<div class="row">${gammeAvant ? '<button data-a="annulerAuto">Annuler tout</button>' : ''}${choix ? '' : '<button data-a="fermerBilan">OK</button>'}</div>` : ''}</div>`;
 }
 
 function htmlBilanOpti() {
@@ -148,6 +150,14 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'),
     a = b && b.dataset.a;
   if (a === 'optimiser') lancerOptimisation();
+  else if (a === 'ouvrirOutil') {
+    $('#tabs [data-tab="outils"]').click();
+    outilChoisi = donnees.t.findIndex(t => t.id === +b.dataset.id);
+    outilOuvert = true;
+    afficherPage();
+    const f = document.querySelector('[data-n$=".dmin"]');
+    if (f) f.focus();
+  }
   else if (a === 'stopTache') {
     numeroTache++;
     travail = null;

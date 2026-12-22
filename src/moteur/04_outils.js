@@ -93,6 +93,9 @@ function outilsParDefaut() {
   ];
 }
 
+// Fin du tronçonnage : vitesse de broche (tr/min) quand la pièce se détache, et épaisseur coupée à cette vitesse (mm au rayon).
+const CHUTE = { broche: 650, epaisseur: 3 };
+
 // Conditions de coupe proposées pour une opération, selon la matière et l'outil.
 function conditionsParDefaut(piece, operation, outil) {
   const matiere = MATIERES[piece.brut.mat] ? piece.brut.mat : 'acier',

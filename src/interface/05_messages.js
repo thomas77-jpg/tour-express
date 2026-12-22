@@ -256,6 +256,8 @@ function recalculerLeger() {
 function recalculerTout() {
   clearTimeout(minuteur);
   numeroCalcul++;
+  numeroterPieces();
+  Object.assign(MACHINE, donnees.machine);
   contour = construireContour(piece);
   try {
     ({ parcours, programme, controle } = calculerProgramme(piece, outilsDeLaPiece(), donnees.post));

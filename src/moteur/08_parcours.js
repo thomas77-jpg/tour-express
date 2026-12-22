@@ -2651,16 +2651,31 @@ function genererParcours(piece, outils) {
         resultat.descente = xs - Math.max(0, xe);
         if (outil.prof > 0 && resultat.descente > outil.prof + 1e-6)
           erreur(nom + ' : il faut descendre de ' + formatNombre(Math.round(resultat.descente * 10) / 10) + ' mm, ' + outil.nom + ' est limité à ' + formatNombre(outil.prof) + ' mm.');
+        // La pièce doit tomber doucement : un peu avant qu'elle se détache, la broche passe à « nf » tr/min et
+        // l'avance baisse. Avant, la vitesse de coupe demandée ne change pas.
+        const nf = estNombre(cond.nf) ? cond.nf : piece.sansChute ? 0 : CHUTE.broche,
+          separation = Math.max(0, h - (outil.pointe === 'b' ? penteTronc(outil) : 0)),
+          xLent = separation + Math.min(CHUTE.epaisseur, Math.max(0.3, (xs - separation) / 2)),
+          // déjà plus lent que ça (gros Ø) : rien à changer
+          ralentir = nf > 0 && (cond.vc * 1000) / Math.PI / Math.max(1, 2 * separation) > nf,
+          lent = ralentir ? { f: cond.ff > 0 ? cond.ff : Math.max(0.03, Math.round(cond.f * 60) / 100), tr: Math.round(nf) } : {};
+        if (ralentir) resultat.chute = { x: xLent, tr: lent.tr };
         // plonge de y à fin, d'un coup ou par petites passes
-        const plonger = (y, fin) => {
-          if (cy === 'direct') return deplacer(1, fin, null);
+        const plonger = (y, fin, derniere) => {
+          const doux = z => (derniere && ralentir && z < xLent - 1e-6 ? lent : {});
+          if (cy === 'direct') {
+            if (derniere && ralentir && xLent > fin && xLent < y - 1e-6) deplacer(1, xLent, null);
+            return deplacer(1, fin, null, doux(fin));
+          }
           while (y > fin + 1e-6) {
+            const avant = y;
             y = Math.max(fin, y - pas);
             if (y - fin < 0.2) y = fin;
-            deplacer(1, y, null);
+            if (derniere && ralentir && avant > xLent + 1e-6 && y < xLent - 1e-6) y = xLent;
+            deplacer(1, y, null, doux(y));
             if (y > fin + 1e-6) {
               if (cy === 'debour') deplacer(0, xSecurite, null);
-              deplacer(0, y + rec, null);
+              deplacer(0, y + rec, null, doux(y).tr ? { tr: lent.tr } : {});
             }
           }
         };
@@ -2681,11 +2696,12 @@ function genererParcours(piece, outils) {
           deplacer(1, entree.x + dx, null);
           for (const seg of bout.arriere) for (const p of pointsDuSegment(seg)) deplacer(1, p.x + dx, p.z - w);
           deplacer(1, fond, null);
-          plonger(fond, xe);
-        } else plonger(xs, xe);
+          plonger(fond, xe, true);
+        } else plonger(xs, xe, true);
+        deplacer(1, xSecurite, null, ralentir ? { f: 0.8, tr: lent.tr } : { f: 0.4 });
       }
-      deplacer(1, xSecurite, null, { f: 0.4 });
-      deplacer(0, null, zFaceActuelle + GARDE_Z);
+      // la broche reste lente jusqu'à la fin : la pièce est peut-être encore contre l'outil
+      deplacer(0, null, zFaceActuelle + GARDE_Z, resultat.chute ? { tr: resultat.chute.tr } : {});
       resultat.part = zFinExt;
     }
     if (aGauche && interieur && mouvements.length) {

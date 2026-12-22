@@ -442,6 +442,7 @@ function htmlFicheOperation(o, i) {
     );
   ficheNeuve = false;
   if (filetage) champs.push(champGrand(k + '.c.np', 'Nombre de passes', 'vide : calculé', passesFiletage(o) ? String(passesFiletage(o).n) : ''), textePasses(o));
+  if (o.k === 'tronc') champs.push(champGrand(k + '.c.nf', 'Broche à la chute', 'tr/min, 0 : ne pas ralentir', String(CHUTE.broche)));
   if (o.k === 'perc')
     champs.unshift(champGrand(k + '.prof', 'Profondeur', 'mm', indiceProfondeur(o)));
   const erreurs = [...new Set(listeMessages.filter(m => m.er && m.op === o.id).map(m => enClair(m.m)))];
@@ -556,8 +557,15 @@ function htmlAVerifier() {
     if (t.k === 'tour' && t.cote === 'int' && !(t.dmin > 0) && trou > 0) une('barre', `ta barre passe dans le trou de Ø${nombreTexte(trou)} ?`);
     if (x.descente && !(t.prof > 0)) une('lame', `la lame doit descendre de ${nombreTexte(Math.round(x.descente * 10) / 10)} mm.`);
   }
-  if (donnees.post === 'haas' || donnees.post === 'fanuc') L.push('<li>Dégage la tourelle : le premier changement d\'outil se fait là où elle se trouve.</li>');
+  const g53 = MACHINE.mode === 'g53' && estNombre(MACHINE.x) && estNombre(MACHINE.z);
+  if (!g53 && (donnees.post === 'haas' || donnees.post === 'fanuc')) L.push('<li>Dégage la tourelle : le premier changement d\'outil se fait là où elle se trouve.</li>');
   return `<div class="el averifier"><h3>À vérifier avant de lancer</h3><ul>${L.join('')}</ul></div>`;
+}
+
+// Deux pièces avec le même numéro : la seconde écraserait la première dans la machine.
+function htmlMemeNumero() {
+  const autre = donnees.p.find(p => p !== piece && +p.no === +piece.no);
+  return autre && (donnees.post === 'haas' || donnees.post === 'fanuc') ? `<p class="alerte">Même numéro que « ${echapper(autre.nom || 'Sans nom')} » : un programme peut écraser l'autre dans la machine.</p>` : '';
 }
 
 function pageCode() {
@@ -571,9 +579,9 @@ function pageCode() {
     : `${programme.warn.length ? `<div class="el avert"><ul>${programme.warn.map(w => `<li>${echapper(w)}</li>`).join('')}</ul></div>` : ''}
 <div class="row"><button data-a="copy" id="cp">Copier le code</button><button class="pri" data-a="dl">${icone('exporter')}Exporter</button></div>
 <p class="hint">${programme.L.length} lignes. À relire, puis à passer à vide en bloc à bloc avant d'usiner.</p>${htmlAVerifier()}<pre id="pre">${programme.L.map(l => `<div class="${l[0] === '(' ? 'c' : ''}">${echapper(l)}</div>`).join('')}</pre>`;
-  return `<h2>${icone('code')}Programme</h2>${htmlOutilsChanges()}<div class="deux code"><div><div class="el lignes">${champListe('@post', 'Commande', Object.entries(COMMANDES))}${champNombre('no', 'N° de programme', '', '1')}${champNombre('nmax', 'Broche maxi', 'tr/min', '3000')}</div>
+  return `<h2>${icone('code')}Programme</h2>${htmlOutilsChanges()}<div class="deux code"><div><div class="el lignes">${champListe('@post', 'Commande', Object.entries(COMMANDES))}${champNombre('no', 'N° de programme', '', '1')}${champNombre('nmax', 'Broche maxi', 'tr/min', '3000')}</div>${htmlMemeNumero()}
 <details><summary>Réglages de sortie</summary><div class="el lignes">${champListe('corr', 'Rayon de bec en finition', [['g42', 'G41 / G42 machine'], ['calc', 'Calculé dans les points']], piece.corr || 'g42')}${champListe('arc', 'Écriture des arcs', [['', 'selon la commande'], ['r', 'avec R'], ['ik', 'avec I et K']])}
-${donnees.post === 'siem' ? `<label>Ligne de retrait<input type="text" data-x="retS" value="${echapper(piece.retS || 'G0G53X340D0M4=5M1=9')}"></label>` : champNombre('degX', 'Dégagement X (Ø)', 'mm', '200') + champNombre('degZ', 'Dégagement Z', 'mm', '100')}</div>
+${donnees.post === 'siem' ? `<label>Ligne de retrait<input type="text" data-x="retS" value="${echapper(piece.retS || 'G0G53X340D0M4=5M1=9')}"></label>` : (MACHINE.mode === 'g53' ? '' : champNombre('degX', 'Dégagement X (Ø)', 'mm', nombreTexte(MACHINE.x ?? 200)) + champNombre('degZ', 'Dégagement Z', 'mm', nombreTexte(MACHINE.z ?? 100)))}</div>
 ${donnees.post === 'iso' ? `<label class="ck"><input type="checkbox" id="isoF" ${piece.isoF !== false ? 'checked' : ''}>Écrire les avances F</label>` : ''}</details></div><div>${code}</div></div>`;
 }
 

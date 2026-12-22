@@ -12,6 +12,7 @@ if (!donnees.p.length) {
   donnees.p = [normaliserPiece(pieceAxe()), normaliserPiece({ ...pieceDuManuel(), id: nouvelIdPiece() })];
 }
 donnees.p.forEach(normaliserPiece);
+numeroterPieces();
 piece = donnees.p.find(p => p.id === donnees.cur) || donnees.p[0];
 // premier écran : le guide une seule fois, puis l'accueil, ou la pièce si on l'a demandé dans Paramètres
 onglet = !donnees.guideVu ? 'guide' : donnees.sansAccueil ? 'profil' : 'accueil';
@@ -120,7 +121,8 @@ document.addEventListener('input', e => {
   if (k) {
     if (/[.,]$/.test(t.value.trim())) return;
     let v = valeurSaisie(t);
-    if (v !== null && !/deg[XZ]$/.test(k)) v = Math.abs(v);
+    // le signe ne compte pas pour une cote ; il compte pour un point de dégagement
+    if (v !== null && !/deg[XZ]$|^@machine\.[xz]$/.test(k)) v = Math.abs(v);
     const m = /^el\.(\d+)\.(z|lg)$/.exec(k);
     ecrireChamp(k, v);
     const pq = /^el\.(\d+)\.[rdw]$/.exec(k);

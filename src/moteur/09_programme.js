@@ -30,6 +30,14 @@ const formatCoordonneeSiemens = valeur => formatCoordonnee(valeur, 0).replace(/^
 // Écrit le programme en code G pour la commande choisie.
 // Renvoie L = lignes, M = pour chaque ligne [opération, déplacement] (sert à la simulation),
 // warn = avertissements à afficher.
+// Point de dégagement de la machine, réglé une fois pour toutes dans Paramètres (l'interface le remplit).
+//   mode 'piece' : X Z comptés depuis la pièce (G54) ; mode 'g53' : position machine, lue à l'écran de la commande.
+const MACHINE = { mode: 'piece', x: null, z: null };
+const degagementPiece = piece => ({
+  x: estNombre(piece.degX) ? piece.degX : MACHINE.mode === 'piece' && estNombre(MACHINE.x) ? MACHINE.x : 200,
+  z: estNombre(piece.degZ) ? piece.degZ : MACHINE.mode === 'piece' && estNombre(MACHINE.z) ? MACHINE.z : 100,
+});
+
 function ecrireProgramme(piece, parcours, commande) {
   const lignes = [],
     liens = [],
@@ -44,8 +52,13 @@ function ecrireProgramme(piece, parcours, commande) {
   const brocheMaxi = piece.nmax > 0 ? piece.nmax : 3000,
     avertissements = [],
     arcsIK = piece.arc === 'ik' || (piece.arc !== 'r' && estSiemens),
-    degX = estNombre(piece.degX) ? piece.degX : 200,
-    degZ = estNombre(piece.degZ) ? piece.degZ : 100,
+    { x: degX, z: degZ } = degagementPiece(piece),
+    enG53 = MACHINE.mode === 'g53' && estNombre(MACHINE.x) && estNombre(MACHINE.z) && (commande === 'haas' || commande === 'fanuc'),
+    // d'abord X (on sort de la pièce), puis Z
+    degagerG53 = (rang, fin = '') => {
+      ecrire(`G53 G0 X${nombre(MACHINE.x)}${fin}`, rang);
+      ecrire(`G53 G0 Z${nombre(MACHINE.z)}`, rang);
+    },
     numeroProg = String(piece.no || 1).replace(/\D/g, '') || '1';
   if (commande === 'haas' || commande === 'fanuc') {
     ecrire('%');
@@ -58,6 +71,7 @@ function ecrireProgramme(piece, parcours, commande) {
         ')',
     );
     ecrire('G21 G18 G40 G97 G99');
+    if (enG53) degagerG53(-1); // avant le premier changement d'outil
   } else if (estSiemens) {
     ecrire('(' + (texteMachine(piece.nom || '') || 'PIECE') + ')');
     ecrire('(BLOC USINAGE A COLLER APRES TON DEBUT DE PROGRAMME)');
@@ -98,6 +112,7 @@ function ecrireProgramme(piece, parcours, commande) {
       z = null,
       f = null,
       arrosage = false,
+      trFixe = 0, // vitesse de broche imposée (fin de tronçonnage), 0 = vitesse de coupe constante
       g96Siemens = false;
     op.M.forEach((q, i) => {
       if (q.g === 'tap') {
@@ -144,6 +159,11 @@ function ecrireProgramme(piece, parcours, commande) {
         );
         return;
       }
+      if ((q.tr || 0) !== trFixe && !estIso) {
+        trFixe = q.tr || 0;
+        if (estSiemens) ecrire(trFixe ? 'G95S4=' + trFixe : 'G96S4=' + Math.round(cond.vc), rang);
+        else ecrire(trFixe ? `G97 S${trFixe} M0${sensBroche}` : `G96 S${Math.round(cond.vc)} M0${sensBroche}`, rang);
+      }
       let s = 'G' + (q.g === 33 && !estSiemens && !estIso ? 32 : q.g);
       if (q.comp) s += espace + q.comp;
       const X = nombre(2 * q.x),
@@ -179,7 +199,8 @@ function ecrireProgramme(piece, parcours, commande) {
       garderOutil = suivante && suivante.t.id === outil.id;
     if (commande === 'haas' || commande === 'fanuc') {
       if (!garderOutil) {
-        ecrire(`G0 X${nombre(degX)} Z${nombre(degZ)} M09`, rang);
+        if (enG53) degagerG53(rang, ' M09');
+        else ecrire(`G0 X${nombre(degX)} Z${nombre(degZ)} M09`, rang);
         if (suivante) ecrire('M01', rang);
       }
     } else if (estSiemens) {

@@ -39,7 +39,19 @@ const pieceAxe = () => ({
 });
 
 // Tout ce qui est sauvegardé : p = pièces, t = outils, post = commande choisie, ta = réglage de « Tous les angles ».
-let donnees = { p: [], t: outilsParDefaut(), post: 'haas', ta: { t: 'C', v: 0.5, ou: 'a' } };
+let donnees = { p: [], t: outilsParDefaut(), post: 'haas', ta: { t: 'C', v: 0.5, ou: 'a' }, machine: { mode: 'piece', x: null, z: null } };
+
+// Un numéro de programme par pièce : celles qui n'en ont pas prennent le premier libre.
+function numeroterPieces() {
+  const pris = new Set(donnees.p.map(p => +p.no).filter(n => n > 0));
+  for (const p of donnees.p)
+    if (!(+p.no > 0)) {
+      let n = 1;
+      while (pris.has(n)) n++;
+      pris.add(n);
+      p.no = n;
+    }
+}
 
 // La pièce ouverte.
 let piece;

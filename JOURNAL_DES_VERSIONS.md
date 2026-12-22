@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 1.35.0 (22/12/2026) : chute de la pièce, foret, point de dégagement, numéros
+- Tronçonnage : la vitesse programmée ne change pas pendant la coupe. Sur les 3 derniers millimètres avant que la pièce se détache, la broche passe à 650 tr/min (G97) et l'avance baisse à 60 %. Elle reste lente jusqu'à la fin. Réglable sur l'opération ; 0 = ne pas ralentir. Sur un gros Ø déjà plus lent, rien ne change. Écart voulu avec la V22.
+- « Automatique » : si le Ø mini de la barre d'alésage est rempli, l'appli prend un foret assez gros, ou dit lequel il manque. S'il n'est pas rempli, elle le demande.
+- Paramètres > Point de changement d'outil : le même pour toutes les pièces, compté depuis la pièce (G54, comme avant : X200 Z100) ou en position machine (G53). En G53, la tourelle y va aussi au début du programme.
+- Chaque pièce a son numéro de programme. L'appli prévient si deux pièces ont le même.
+
 ## 1.34.0 (22/12/2026) : vérification avant les premiers essais
 Corrigé :
 - Pièce percée et tronçonnée : l'appli perce et alèse maintenant plus loin que la saignée (largeur de l'outil + 0,3 mm). Avant, l'outil à tronçonner continuait jusqu'à l'axe après la chute de la pièce. Il s'arrête maintenant juste après avoir traversé la paroi. Écart voulu avec la V22. Une profondeur de perçage écrite à la main n'est pas changée.
