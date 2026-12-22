@@ -158,6 +158,7 @@ function ecartChamp(champ, zHaut, zBas, profil, rayonBec) {
 // partie du profil que la plaquette ne peut pas atteindre (bandes {z,a,b} au rayon)
 // Bandes du profil que la plaquette ne peut pas atteindre (tracées en rouge).
 function zonesInaccessibles(piece, contour, operation, outil) {
+  contour = contourTournage(piece, contour);
   if (operation.k[0] === 'r') contour = contourEbauche(contour);
   if (
     !outil ||

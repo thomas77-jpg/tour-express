@@ -101,7 +101,7 @@ Ces valeurs sont en haut de `src/moteur/14_optimisation.js`. Tout est recontrôl
 ## Format des données (pièces, opérations, outils)
 Les noms courts ci-dessous sont gardés tels quels : ce sont ceux des sauvegardes. Les fichiers exportés depuis la V22 restent donc lisibles par Tour Express.
 
-**Pièce** : `nom`, `brut` {`d` Ø brut, `lg` longueur de barre (information seulement), `d0` Ø déjà percé, `sur` surépaisseur de face, `sortie` sortie du mandrin, `mat` matière}, `dep` point de départ {`x` en Ø, `z` positif vers le mandrin}, `el` éléments du profil, `ops` gamme, `tronc` tronçonner à la fin, `corr` (`g42` correction par la machine, `calc` calculée dans les points), `arc` (`r` ou `ik`), `nmax` broche maxi, `no` n° de programme, `degX`/`degZ` point de dégagement, `vite` rouler plus vite à vide, `isoF`, `retS` ligne de retrait Siemens.
+**Pièce** : `nom`, `brut` {`d` Ø brut, `lg` longueur de barre (information seulement), `d0` Ø déjà percé, `sur` surépaisseur de face, `sortie` sortie du mandrin, `rallonge` longueur tournée au-delà de la pièce (vide : automatique), `mat` matière}, `dep` point de départ {`x` en Ø, `z` positif vers le mandrin}, `el` éléments du profil, `ops` gamme, `tronc` tronçonner à la fin, `corr` (`g42` correction par la machine, `calc` calculée dans les points), `arc` (`r` ou `ik`), `nmax` broche maxi, `no` n° de programme, `degX`/`degZ` point de dégagement, `vite` rouler plus vite à vide, `isoF`, `retS` ligne de retrait Siemens.
 
 **Élément du profil** (`t` = type) :
 - flèches `r` → (vers la face), `l` ← (vers le mandrin), `u` ↑, `d` ↓, cônes `ur` `ul` `dr` `dl` : `x` Ø d'arrivée, `z` Z d'arrivée, `lg` Z incrémental, `a` angle du cône ;

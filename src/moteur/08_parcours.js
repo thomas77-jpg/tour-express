@@ -32,22 +32,26 @@ function genererParcours(piece, outils) {
   const zFace = contour.zf;
   if (Math.abs(zFace) > 1e-6)
     erreur('Le profil doit toucher la face Z0 (il commence à Z' + formatNombre(-zFace) + ')');
-  const cotes = contour.turn.map(s => coteDuSegment(contour, s)),
+  // ce que suivent les outils de tournage : sans le chanfrein arrière d'une rondelle, laissé au tronçonnage
+  const bout = boutDePiece(contour),
+    reporte = boutReporte(piece, bout),
+    tourne = contourTournage(piece, contour);
+  const cotes = tourne.turn.map(s => coteDuSegment(tourne, s)),
     segsInt = decouperAuxPoints(
-      contour.turn.filter((s, i) => cotes[i] === 'int'),
-      contour,
+      tourne.turn.filter((s, i) => cotes[i] === 'int'),
+      tourne,
     ),
     segsFace = decouperAuxPoints(
-      contour.turn.filter((s, i) => cotes[i] === 'face'),
-      contour,
+      tourne.turn.filter((s, i) => cotes[i] === 'face'),
+      tourne,
     ),
     segsExt = decouperAuxPoints(
-      contour.turn.filter((s, i) => cotes[i] === 'ext'),
-      contour,
+      tourne.turn.filter((s, i) => cotes[i] === 'ext'),
+      tourne,
     ),
-    contourEb = contourEbauche(contour),
-    segsIntEb = contour.turnR.filter(s => coteDuSegment(contourEb, s) === 'int'),
-    segsExtEb = contour.turnR.filter(s => coteDuSegment(contourEb, s) === 'ext');
+    contourEb = contourEbauche(tourne),
+    segsIntEb = tourne.turnR.filter(s => coteDuSegment(contourEb, s) === 'int'),
+    segsExtEb = tourne.turnR.filter(s => coteDuSegment(contourEb, s) === 'ext');
   for (const s of segsExt)
     if (pointsDuSegment(s).some((p, i, a) => p.z > (i ? a[i - 1] : s.p0).z + 1e-6))
       erreurs.push({ i: s.i, m: 'le profil extérieur ne peut pas repartir vers la droite' });
@@ -63,15 +67,36 @@ function genererParcours(piece, outils) {
     opTronc = (piece.ops || []).find(o => o.k === 'tronc'),
     outilDeId = t => outils.find(q => q.id === t);
   const largeurTronc = opTronc && outilDeId(opTronc.tool) ? outilDeId(opTronc.tool).w || 0 : 0;
+  // rallonge : longueur tournée au-delà de la pièce. Avec un tronçonnage, il faut au moins la largeur
+  // de l'outil ; sans rien de demandé, on ajoute 1 mm de jeu.
+  const rallongeMini = opTronc ? largeurTronc : 0,
+    rallongeVoulue = piece.brut.rallonge > 0 ? piece.brut.rallonge : null,
+    rallonge =
+      rallongeVoulue !== null
+        ? Math.max(rallongeVoulue, rallongeMini)
+        : opTronc
+          ? largeurTronc + 1
+          : reporte
+            ? 4
+            : 0;
+  if (rallongeVoulue !== null && rallongeVoulue < rallongeMini - 1e-9)
+    alerte(
+      'Rallonge portée à ' + formatNombre(rallonge) + " mm : c'est la largeur de l'outil à tronçonner.",
+    );
+  if (bout.arriere.length && !opTronc)
+    alerte(
+      "Le chanfrein ou rayon côté mandrin n'est pas usiné : l'outil de tournage n'y passe pas. Coche « Tronçonner la pièce à la fin » dans Brut, ou fais-le de l'autre côté.",
+      { pt: bout.arriere[0].p0 },
+    );
   for (const X_ of [segsExt, segsExtEb])
-    if (X_.length && opTronc)
+    if (X_.length && rallonge > 0)
       X_.push({
         t: 'l',
         p0: X_[X_.length - 1].p1,
-        p1: { x: X_[X_.length - 1].p1.x, z: zFinExt - largeurTronc - 1 },
+        p1: { x: X_[X_.length - 1].p1.x, z: zFinExt - rallonge },
         i: X_[X_.length - 1].i,
       });
-  const zFinExtTronc = opTronc ? zFinExt - largeurTronc - 1 : zFinExt;
+  const zFinExtTronc = zFinExt - rallonge;
   if (segsExt.length && -zFinExtTronc + 1 > piece.brut.sortie + 1e-9)
     erreur('Sortie du mandrin trop courte : il faut au moins ' + formatNombre(-zFinExtTronc + 1) + ' mm');
   const xBasFace = segsFace.length
@@ -387,7 +412,7 @@ function genererParcours(piece, outils) {
         sz_ = ebauche ? cond.fz : 0;
       const ZR = dejaUsine
         ? zonesResiduelles(
-            profilDuCote(contour, operation),
+            profilDuCote(tourne, operation),
             signe,
             matiereOp,
             indiceDeZ,
@@ -2525,19 +2550,36 @@ function genererParcours(piece, outils) {
           pas = Math.max(0.05, cond.pas || 2),
           rec = Math.max(0.05, cond.rec || 0.2),
           cy = operation.cy || (xs - xe > w ? 'brise' : 'direct');
-        if (cy === 'direct') deplacer(1, xe, null);
-        else {
-          let y = xs;
-          while (y > xe + 1e-6) {
-            y = Math.max(xe, y - pas);
-            if (y - xe < 0.2) y = xe;
+        // plonge de y à fin, d'un coup ou par petites passes
+        const plonger = (y, fin) => {
+          if (cy === 'direct') return deplacer(1, fin, null);
+          while (y > fin + 1e-6) {
+            y = Math.max(fin, y - pas);
+            if (y - fin < 0.2) y = fin;
             deplacer(1, y, null);
-            if (y > xe + 1e-6) {
+            if (y > fin + 1e-6) {
               if (cy === 'debour') deplacer(0, xSecurite, null);
               deplacer(0, y + rec, null);
             }
           }
-        }
+        };
+        if (bout.arriere.length) {
+          // chanfrein (ou rayon) arrière avec le coin droit de l'outil : on ouvre d'abord la saignée
+          // juste sous le chanfrein, on ressort, on se décale vers la pièce, puis on descend en suivant la forme
+          const premier = bout.arriere[0],
+            bas = bout.arriere[bout.arriere.length - 1].p1,
+            sens = directionAuBout(premier, 0),
+            entree = ajouter(premier.p0, sens, -0.7),
+            fond = Math.max(xe, bas.x - 0.5);
+          plonger(xs, fond);
+          const xLibre = Math.min(rayonBrut, Math.max(xs, entree.x));
+          deplacer(1, xLibre, null, { f: 0.3 });
+          deplacer(1, null, entree.z - w, { f: 0.3 });
+          deplacer(1, entree.x, null);
+          for (const seg of bout.arriere) for (const p of pointsDuSegment(seg)) deplacer(1, p.x, p.z - w);
+          deplacer(1, fond, null);
+          plonger(fond, xe);
+        } else plonger(xs, xe);
       }
       deplacer(1, xSecurite, null, { f: 0.4 });
       deplacer(0, null, zFaceActuelle + GARDE_Z);
@@ -2612,6 +2654,8 @@ function genererParcours(piece, outils) {
   }
   return {
     C: contour,
+    reporte: opTronc ? [] : bout.arriere.map(s => s.i), // bout de pièce que personne n'usine
+    auTronc: opTronc && bout.chute ? [...bout.arriere, bout.chute].map(s => s.i) : [], // fait par la tronçonneuse
     E: erreurs,
     W: alertes,
     inf: infos,

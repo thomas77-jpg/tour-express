@@ -297,7 +297,8 @@ const profilDuCote = (contourComplet, operation) => {
 function sommets(piece, contourComplet, operation, outil, zones) {
   if (GORGES[operation.k]) return sommetsGorges(piece, contourComplet, operation);
   const aGauche = estOutilAGauche(outil);
-  let contour = operation.k[0] === 'r' ? contourEbauche(contourComplet) : contourComplet;
+  const tourne = contourTournage(piece, contourComplet);
+  let contour = operation.k[0] === 'r' ? contourEbauche(tourne) : tourne;
   contour = { ...contour, turn: decouperAuxResiduels(decouperAuxPoints(contour.turn, contour), zones) };
   const interieur = OPERATIONS[operation.k][2] === 'int',
     segs = contour.turn,

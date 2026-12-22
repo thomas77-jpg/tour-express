@@ -108,6 +108,7 @@ function surepaisseurs(piece, parcours, mouvements) {
           n = { x: -d.z, z: d.x };
         const off =
           s === chute ||
+          (parcours.reporte || []).includes(s.i) || // laissé à une autre opération
           gs.some(g => {
             const u = produitScalaire(soustraire(c, g.o), g.t);
             return u > -(g.c[0] ? g.c[0].v : 0) && u < g.w + (g.c[3] ? g.c[3].v : 0);
@@ -124,6 +125,7 @@ function surepaisseurs(piece, parcours, mouvements) {
           c,
           n,
           sd,
+          tronc: (parcours.auTronc || []).includes(s.i),
           L: L / m,
           off,
           pq: s.pq || 0,

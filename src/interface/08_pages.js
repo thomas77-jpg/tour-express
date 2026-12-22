@@ -119,7 +119,9 @@ ${champNombre('brut.d', 'Ø du brut')}${champNombre('brut.lg', 'Longueur de barr
 ${creux ? champNombre('brut.d0', 'Ø du trou') : ''}${champNombre('brut.sur', 'Surépaisseur de face')}${champNombre('brut.sortie', 'Sortie du mandrin')}
 <div id="infosBrut">${infosBrut()}</div></div></div>
 <p class="hint">Z0 est la face finie. La sortie se mesure de Z0 jusqu'aux mors. Les X sont au diamètre.</p>
-${champCase('tronc', 'Tronçonner la pièce à la fin')}`;
+${champCase('tronc', 'Tronçonner la pièce à la fin')}<div class="el lignes">
+${champNombre('brut.rallonge', 'Usiner plus loin que la pièce', 'mm', 'auto')}
+<div id="infosBout">${infosBout()}</div></div>`;
 }
 
 // ---------- outils

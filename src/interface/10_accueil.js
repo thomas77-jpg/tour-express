@@ -205,7 +205,7 @@ function resumePiece(p) {
 function pageAccueil() {
   const vieux = !donnees.sauveLe || Date.now() - donnees.sauveLe > 14 * 864e5,
     rappel = vieux && donnees.p.length > 2;
-  return `<div class="accueil"><img src="icones/logo.svg" alt="" width="132" height="97"><h1>Tour Express</h1>
+  return `<div class="accueil"><h1><img src="icones/logo-complet.svg" alt="Tour Express" width="1460" height="334"></h1>
 <button class="reprendre" data-a="ouvrir" data-id="${piece.id}">${miniature(piece)}<span><small>Reprendre</small><b>${echapper(piece.nom || 'Sans nom')}</b></span>${icone('chevron')}</button>
 <button class="pri grand" data-a="nouvelle">${icone('plus')}Nouvelle pièce</button>
 <button class="grand" data-a="charger">${icone('dossier')}Charger une pièce<small>${donnees.p.length}</small></button>

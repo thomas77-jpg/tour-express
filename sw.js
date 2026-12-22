@@ -40,6 +40,7 @@ const FICHIERS = [
   'src/interface/interface.js',
   'src/hors_ligne.js',
   'icones/logo.svg',
+  'icones/logo-complet.svg',
   'icones/icone-180.png',
   'icones/icone-192.png',
   'icones/icone-512.png',

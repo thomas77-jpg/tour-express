@@ -232,6 +232,12 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.c) {
     ecrireChamp(t.dataset.c, t.checked);
+    // la gamme existe déjà : la case ajoute ou enlève tout de suite l'opération
+    if (t.dataset.c === 'tronc' && piece.ops.length) {
+      piece.ops = piece.ops.filter(o => o.k !== 'tronc');
+      if (t.checked)
+        piece.ops.push(...gammeAutomatique(piece, contour, outilsParPreference()).filter(o => o.k === 'tronc'));
+    }
     toutAfficher();
   } else if (t.dataset.s) {
     let v = t.value;

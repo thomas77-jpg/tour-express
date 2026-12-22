@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 1.28.0 (22/12/2026) : bout de pièce et logo
+- Corrigé : sur une rondelle ou une bague avec un chanfrein (ou un rayon) côté mandrin, la finition entamait la pièce. Le Ø est maintenant tourné droit, et le chanfrein arrière est fait par l'outil à tronçonner : saignée, dégagement, chanfrein avec le coin droit, puis coupe.
+- Sans tronçonnage, l'appli prévient que ce chanfrein n'est pas usiné.
+- Brut > « Usiner plus loin que la pièce » : longueur tournée après la fin de la pièce, pour laisser la place à l'outil à tronçonner. Vide : largeur de l'outil plus 1 mm, comme avant.
+- La case « Tronçonner la pièce à la fin » ajoute ou enlève tout de suite l'opération quand la gamme existe déjà.
+- Corrigé : « Automatique » pouvait réclamer un outil manquant pour la matière que l'outil à tronçonner enlève de toute façon.
+- Écart voulu avec la V22 : seulement les pièces qui se referment vers l'axe côté mandrin, avec un chanfrein ou un rayon arrière, un tronçonnage ou une rallonge.
+- Nouveau logo, redessiné en vectoriel, et nouvelles icônes.
+
 ## 1.27.1 (22/12/2026)
 - Corrigé : le résultat d'« Optimiser » restait affiché après une modification de la pièce (il ne pouvait déjà pas être appliqué).
 

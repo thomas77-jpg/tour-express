@@ -42,7 +42,7 @@ function mesurerRestes(piece, outils) {
     let surface = 0;
     const listeZ = [];
     peau.bandes(rang);
-    for (const bande of peau.groupe(q => faces.includes(q.sd) && q.t > q.bec && q.t > permis(q))) {
+    for (const bande of peau.groupe(q => faces.includes(q.sd) && !q.tronc && q.t > q.bec && q.t > permis(q))) {
       if (bande.L < mini) continue;
       for (const q of bande.p) {
         surface += (q.t - permis(q)) * q.L;

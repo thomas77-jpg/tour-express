@@ -84,7 +84,6 @@ details > summary { min-height: 46px; display: flex; align-items: center; cursor
 
 /* ---- en-tête et menu */
 header { position: relative; display: flex; gap: 8px; padding: 8px 12px; align-items: center; background: var(--pan); border-bottom: 1px solid var(--line); }
-.marque { font: italic 800 15px/1 system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.02em; margin-right: 4px; }
 header select { flex: 1; font-weight: 600; }
 #ouvrirMenu { padding: 0; width: 46px; flex: none; }
 #menu { position: absolute; right: 10px; top: calc(100% + 4px); z-index: 20; width: min(290px, 90vw); background: var(--pan); border: 1px solid var(--line); border-radius: var(--r); padding: 6px; box-shadow: 0 12px 32px #0f1b2d33; }
@@ -223,6 +222,7 @@ dd { margin: 0; font-weight: 700; }
 
 /* ---- accueil, charger, paramètres */
 #logo { text-align: left; border: 0; background: none; padding: 0; gap: 8px; min-height: 46px; }
+#logo img { display: block; }
 body[data-onglet='accueil'] header, body[data-onglet='accueil'] nav { display: none; }
 body:is([data-onglet='nouvelle'], [data-onglet='charger'], [data-onglet='parametres'], [data-onglet='fiche']) nav,
 body:is([data-onglet='nouvelle'], [data-onglet='charger'], [data-onglet='parametres']) #lib { display: none; }
@@ -230,7 +230,8 @@ body:is([data-onglet='nouvelle'], [data-onglet='charger'], [data-onglet='paramet
 body:is([data-onglet='accueil'], [data-onglet='nouvelle'], [data-onglet='charger'], [data-onglet='parametres'], [data-onglet='fiche']) #msg { display: none; }
 body[data-onglet='accueil'] { padding-bottom: 0; }
 .accueil { max-width: 420px; margin: auto; min-height: calc(100vh - 28px); display: flex; flex-direction: column; justify-content: center; gap: 12px; }
-.accueil img { margin: 0 auto; }
+.accueil h1 { margin: 0 0 14px; line-height: 0; }
+.accueil h1 img { width: 100%; height: auto; }
 h1 { font: italic 800 34px/1 system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.02em; text-align: center; margin: 0 0 14px; }
 .grand { width: 100%; min-height: 64px; font-size: 18px; border-radius: 14px; }
 .grand small { font-size: 14px; color: var(--mut); background: #e8eef8; border-radius: 10px; padding: 1px 9px; }
@@ -322,7 +323,6 @@ pre .c { color: var(--acc); font-weight: 700; }
   body { display: flex; flex-direction: column; min-height: 100vh; padding: 0; }
   header { padding: 10px 20px; }
   header select { flex: 0 1 340px; margin: 0 auto 0 20px; }
-  .marque { font-size: 18px; }
   nav { position: static; order: 1; border: 0; background: none; padding: 12px 20px 4px; }
   nav div { max-width: 1360px; background: #e2e9f4; border-radius: var(--r); padding: 4px; }
   nav button { flex-direction: row; gap: 10px; font-size: 16px; min-height: 48px; }

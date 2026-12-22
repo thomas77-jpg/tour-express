@@ -331,7 +331,18 @@ function infosBrut() {
     L.push(`<p>Serrage dans le mandrin : <b>${nombreTexte(b.lg - b.sortie - (b.sur || 0))} mm</b></p>`);
   return L.join('');
 }
+// Ce que donne la rallonge : jusqu'où les outils de tournage descendent.
+function infosBout() {
+  const F = contour.turn,
+    fin = F.length ? Math.min(...F.map(s => Math.min(s.p0.z, s.p1.z))) : null,
+    v = piece.brut.rallonge;
+  return fin !== null && v > 0
+    ? `<p class="hint">La pièce finit à Z${nombreTexte(fin)}, le Ø extérieur est tourné jusqu'à <b>Z${nombreTexte(Math.round((fin - v) * 1000) / 1000)}</b>.</p>`
+    : `<p class="hint">Vide : l'appli compte la largeur de l'outil à tronçonner plus 1 mm.</p>`;
+}
 function majBrut() {
+  const f = $('#infosBout');
+  if (f) f.innerHTML = infosBout();
   const s = $('#schema');
   if (s) s.innerHTML = schemaBrut();
   const i = $('#infosBrut');

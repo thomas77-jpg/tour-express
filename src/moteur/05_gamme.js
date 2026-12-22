@@ -136,3 +136,50 @@ const ORDRE_OPERATIONS = [
   'tint',
   'tronc',
 ];
+
+// ---------- bout de la pièce côté mandrin
+//
+// Quand le profil se referme vers l'axe (rondelle, bague), le chanfrein ou le rayon juste avant
+// descend vers le mandrin : l'outil de tournage ne peut pas le faire, il y a du brut derrière et la
+// plaquette ne plonge pas assez. On tourne donc droit jusqu'au bout, un peu plus loin que la pièce
+// (« rallonge »), et ce chanfrein est fait par l'outil à tronçonner, ou de l'autre côté.
+
+// Segments extérieurs du bout : { arriere: chanfreins et rayons qui descendent, chute: descente vers l'axe }.
+function boutDePiece(contour) {
+  const segs = contour.turn,
+    dernier = segs[segs.length - 1],
+    vide = { arriere: [], chute: null };
+  if (segs.length < 2 || coteDuSegment(contour, dernier) !== 'ext' || dernier.t !== 'l') return vide;
+  if (Math.abs(dernier.p0.z - dernier.p1.z) > 1e-6 || dernier.p1.x > dernier.p0.x - 0.01) return vide;
+  let k = segs.length - 1;
+  while (
+    k > 1 &&
+    coteDuSegment(contour, segs[k - 1]) === 'ext' &&
+    segs[k - 1].p1.x < segs[k - 1].p0.x - 1e-6 &&
+    segs[k - 1].p1.z < segs[k - 1].p0.z - 1e-6
+  )
+    k--;
+  return { arriere: segs.slice(k, -1), chute: dernier };
+}
+
+// Le bout est-il laissé à la tronçonneuse ?
+const boutReporte = (piece, bout) =>
+  !!bout.chute && (bout.arriere.length > 0 || piece.brut.rallonge > 0 || (piece.ops || []).some(o => o.k === 'tronc' && !o.off));
+
+// Contour à suivre par les outils de tournage : droit jusqu'au bout de la pièce, sans le chanfrein arrière.
+function contourTournage(piece, contour) {
+  const bout = boutDePiece(contour);
+  if (!boutReporte(piece, bout)) return contour;
+  const refaire = segs => {
+    const n = segs.length - 1 - bout.arriere.length,
+      debut = segs[n].p0,
+      fin = { x: debut.x, z: bout.chute.p0.z },
+      L = segs.slice(0, n),
+      avant = L[L.length - 1];
+    if (debut.z - fin.z < 1e-6) return L;
+    if (avant && avant.t === 'l' && Math.abs(avant.p0.x - avant.p1.x) < 1e-6) L[L.length - 1] = { ...avant, p1: fin };
+    else L.push({ t: 'l', p0: debut, p1: fin, i: segs[n].i });
+    return L;
+  };
+  return { ...contour, turn: refaire(contour.turn), turnR: refaire(contour.turnR) };
+}
