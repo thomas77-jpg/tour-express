@@ -212,6 +212,14 @@ main { max-width: 760px; margin: auto; padding: 14px 12px; }
 .tete-outil .ico { background: #f3f7fd; border-radius: 10px; padding: 4px; }
 dl { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 2px 12px; margin: 0; font-size: 15px; }
 dt { color: var(--mut); }
+#lecture > .tete-outil { margin-bottom: 10px; }
+#lecture > .lecture { margin-top: 12px; }
+#lecture .tete-outil h2 { margin: 0; }
+.lecture h3:first-child { margin-top: 0; }
+.lecture dl { justify-content: stretch; grid-template-columns: 60px 1fr; gap: 6px 10px; }
+.lecture dt b { display: inline-block; min-width: 34px; text-align: center; padding: 1px 5px; border-radius: 6px; background: #e8f1ff; color: #0b53c4; }
+.lecture dd { font-weight: 600; }
+.lecture h3 { margin: 12px 0 6px; }
 dd { margin: 0; font-weight: 700; }
 
 /* ---- usinage */

@@ -54,6 +54,7 @@ src/moteur/                 les calculs (aucun affichage), dans l'ordre de charg
   12_exemples.js              pièce d'exemple
   13_automatique.js           gamme automatique, brut restant, outil manquant
   14_optimisation.js          bouton Optimiser, vitesse à vide
+  15_references.js            lecture des références de plaquettes et de porte-outils
 src/interface/              les écrans, dans l'ordre de chargement :
   01_etat.js                  variables communes, sauvegarde, champs de saisie
   02_profil.js                saisie des éléments du profil

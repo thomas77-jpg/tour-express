@@ -104,7 +104,7 @@ function etapeSuivante(faites) {
     case 'profil':
       return faites.profil && !tousAngles ? ['ops', 'Usinage'] : null;
     case 'outils':
-      return outilOuvert ? null : ['ops', 'Usinage'];
+      return outilOuvert || nouvelOutil ? null : ['ops', 'Usinage'];
     case 'ops':
       return opOuverte || opFiche || ajoutOuvert || enRangement || !usinagePret.code ? null : ['sim', 'Simulation'];
     case 'sim':
@@ -296,6 +296,7 @@ const ligneOutil = (t, action, v, choisi) =>
 function pageOutils() {
   outilChoisi = Math.max(0, Math.min(outilChoisi, donnees.t.length - 1));
   const t = donnees.t[outilChoisi];
+  if (nouvelOutil) return pageNouvelOutil();
   if (outilOuvert && t) return ficheOutil(t);
   const liste = L => L.map(x => ligneOutil(x, 'selt', 0, false)).join('') || '<p>Aucun outil</p>';
   return `<div class="titre"><h2>${icone('outils')}Outils</h2><button data-a="fiche">${icone('imprimer')}Fiche</button></div>${htmlOutilsChanges()}<h3>Sur la tourelle</h3>${liste(outilsMontes())}<h3>Non montés</h3>${liste(outilsNonMontes())}
@@ -311,10 +312,10 @@ function ficheOutil(t) {
       : `<div class="row">${t.nm ? `<button class="pri" data-a="mon" data-id="${t.id}">Monter</button>` : `<button data-a="mon" data-id="${t.id}">Changer de poste</button><button data-a="dem">Démonter</button>`}</div>`;
   const champs = [
     `<label>Nom<input type="text" data-x="${k}.nom" value="${echapper(t.nom)}"></label>`,
+    t.k === 'foret' ? '' : `<label>Plaquette<input type="text" data-x="${k}.ref" ${SAISIE_REF} value="${echapper(t.ref)}" placeholder="DNMG 15 06 08"></label>`,
+    `<label>Porte-outil<input type="text" data-x="${k}.porte" ${SAISIE_REF} value="${echapper(t.porte)}" placeholder="${t.k === 'tour' ? 'PDJNR 2525 M15' : 'référence, facultatif'}"></label>`,
     champListe(k + '.k', 'Type', [['tour', 'Plaquette'], ['gorge', 'Gorge, tronçonnage'], ['filet', 'Filetage'], ['foret', 'Perçage'], ['degag', 'Dégagement 45°']]),
     t.k !== 'foret' ? champListe(k + '.cote', 'Travail', [['ext', 'Extérieur'], ['int', 'Intérieur'], ...(t.k === 'gorge' ? [['face', 'Face']] : [])]) : '',
-    `<label>Porte-outil<input type="text" data-x="${k}.porte" value="${echapper(t.porte)}" placeholder="référence, facultatif"></label>`,
-    t.k === 'foret' ? '' : `<label>Plaquette<input type="text" data-x="${k}.ref" value="${echapper(t.ref)}" placeholder="référence, facultatif"></label>`,
     t.nm ? '' : champNombre(k + '.d', 'Correcteur', ''),
     champListe(k + '.m', 'Sens de broche', [[3, 'M3'], [4, 'M4']]),
   ];
@@ -347,6 +348,7 @@ function ficheOutil(t) {
   return `<button class="retour" data-a="outils-liste">${icone('retour')}Outils</button>
 <div class="el"><div class="tete-outil">${dessinOutil(t, 108)}<div><h2>${t.nm ? '' : 'T' + t.t + ' '}${echapper(t.nom)}</h2><dl>${faits.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div></div>${montageHtml}</div>
 ${t.k === 'tour' ? `<h3>Orientation</h3><div class="seg">${[['d', 180, 'Vers le mandrin'], ['g', 0, 'Vers la pointe']].map(([v, tour, l]) => `<button data-a="sens" data-v="${v}" aria-pressed="${(estOutilAGauche(t) ? 'g' : 'd') === v}">${icone('fleche', tour)}${l}</button>`).join('')}</div>` : ''}
+<div id="lectureFiche">${htmlLectureFiche(t)}</div>
 <div class="el lignes">${champs.join('')}</div>${t.k === 'foret' && t.ft === 'carb' ? champCase(k + '.arr', 'Arrosage par le centre') : ''}
 <div class="row"><button class="del" data-a="rmt">${icone('poubelle')}Supprimer cet outil</button></div>`;
 }

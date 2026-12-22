@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 1.32.0 (22/12/2026) : créer un outil avec sa référence
+- Outils > Ajouter un outil : on tape la référence de la plaquette (DNMG 15 06 08) et l'outil se remplit : forme, longueur d'arête, rayon. L'appli montre ce que veut dire chaque morceau du code.
+- Référence du porte-outil, facultative (PDJNR 2525 M15, S25T-SDUCR 11) : angle d'attaque, sens, extérieur ou intérieur, Ø mini de perçage. L'appli prévient si la plaquette et le porte-outil ne vont pas ensemble.
+- Lus aussi : écriture en pouces (CNMG 432), filetage (16ER 1.50 ISO, 16ER AG60), gorges MGMN et N123.
+- Fiche d'un outil : si la référence tapée dit autre chose que la fiche, un bouton « Remplir la fiche » la met d'accord. Rien ne change sans ce bouton.
+- Nouvelles formes : CCMT, DCMT, TCMT, VBMT, VCMT, SCMT, WCMT.
+- « Créer sans référence » garde l'ancienne façon de faire.
+
 ## 1.31.1 (22/12/2026) : vérification complète
 - Corrigé : une pièce percée sans tronçonnage, dessinée jusqu'au trou côté mandrin, était refusée (« il n'y a plus de paroi »). Le contrôle prenait la face arrière pour une paroi.
 - Corrigé : avec la gorge DIN 76 d'un petit filetage (M10 et moins), l'outil à gorge de 3 mm est trop large et « Automatique » ne proposait rien. Il prend maintenant un outil plus étroit de la liste, ou dit lequel il manque avec un bouton pour l'ajouter.

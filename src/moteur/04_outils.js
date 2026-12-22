@@ -15,6 +15,13 @@ const PLAQUETTES = {
   VNMG: [35, 93],
   SNMG: [90, 75],
   SNMA: [90, 75],
+  CCMT: [80, 95],
+  DCMT: [55, 93],
+  TCMT: [60, 91],
+  VBMT: [35, 93],
+  VCMT: [35, 93],
+  SCMT: [90, 75],
+  WCMT: [80, 95],
 };
 
 // Genres de forets : [nom, angle de pointe].

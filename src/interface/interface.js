@@ -551,7 +551,8 @@ document.addEventListener('click', e => {
       );
     }
     toutAfficher();
-  } else if (a === 'addt') {
+  } else if (a === 'addtVide') {
+    nouvelOutil = null;
     const n = nouvelIdOutil(),
       q = {
         id: n,
