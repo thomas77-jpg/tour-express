@@ -40,14 +40,15 @@ const MATIERES = {
   inox: ['Inox', 100, 130],
   alu: ['Alu', 300, 400],
   laiton: ['Laiton', 180, 220],
+  bronze: ['Bronze', 120, 150],
   plast: ['Plastique', 200, 250],
 };
 
 // Vitesse de coupe des forets selon leur genre et la matière (m/min).
 const VC_FORETS = {
-  hss: { acier: 25, inox: 12, alu: 60, laiton: 50, plast: 40 },
-  carb: { acier: 80, inox: 45, alu: 180, laiton: 120, plast: 80 },
-  plaq: { acier: 150, inox: 110, alu: 300, laiton: 200, plast: 150 },
+  hss: { acier: 25, inox: 12, alu: 60, laiton: 50, bronze: 25, plast: 40 },
+  carb: { acier: 80, inox: 45, alu: 180, laiton: 120, bronze: 80, plast: 80 },
+  plaq: { acier: 150, inox: 110, alu: 300, laiton: 200, bronze: 110, plast: 150 },
 };
 
 // Angle de plongée possible d'un outil de tournage (dégagement arrière) :
@@ -96,6 +97,32 @@ function outilsParDefaut() {
 // Fin du tronçonnage : vitesse de broche (tr/min) quand la pièce se détache, et épaisseur coupée à cette vitesse (mm au rayon).
 const CHUTE = { broche: 650, epaisseur: 3 };
 
+// Avance maxi proposée selon le rayon de bec (mm/tr par mm de rayon) : un petit bec casse si on avance trop.
+const AVANCE_PAR_RAYON = { ebauche: 0.4, finition: 0.3 };
+const avanceSelonBec = (avance, outil, genre) =>
+  outil && outil.k === 'tour' && outil.r > 0
+    ? Math.max(0.02, Math.min(avance, Math.floor(outil.r * AVANCE_PAR_RAYON[genre] * 100 + 1e-6) / 100))
+    : avance;
+
+// Avance des forets hélicoïdaux : part du Ø par tour. Moins dans l'inox, qui durcit et chauffe.
+const AVANCE_FORET = { inox: 0.01 },
+  AVANCE_FORET_DEFAUT = 0.015;
+
+// Réglages tapés à la main qui dépendent de la matière : effacés quand elle change.
+// Les surépaisseurs, approches et profondeurs restent.
+const REGLAGES_MATIERE = ['vc', 'f', 'ap', 'pas', 'deb', 'fl', 'ff', 'np'];
+function oublierReglagesMatiere(piece) {
+  const touchees = [];
+  for (const o of piece.ops || []) {
+    const tapes = REGLAGES_MATIERE.filter(k => o.c && estNombre(o.c[k]));
+    if (!tapes.length) continue;
+    const valeurs = o.c;
+    o.c = Object.fromEntries(Object.entries(valeurs).filter(([k]) => !tapes.includes(k)));
+    touchees.push({ id: o.id, nom: OPERATIONS[o.k][0], avant: Object.fromEntries(tapes.map(k => [k, valeurs[k]])) });
+  }
+  return touchees;
+}
+
 // Conditions de coupe proposées pour une opération, selon la matière et l'outil.
 function conditionsParDefaut(piece, operation, outil) {
   const matiere = MATIERES[piece.brut.mat] ? piece.brut.mat : 'acier',
@@ -105,18 +132,19 @@ function conditionsParDefaut(piece, operation, outil) {
     const D = outil ? outil.dia : 10,
       f = outil ? outil.ft : 'hss';
     if (f === 'tar') return { vc: Math.min(12, VC_FORETS.hss[matiere] / 2), f: outil.pas || 1 };
-    if (f === 'ale') return { vc: Math.round(VC_FORETS.hss[matiere] / 2), f: Math.min(0.4, 0.02 * D) };
+    if (f === 'ale') return { vc: matiere === 'inox' ? 4 : Math.round(VC_FORETS.hss[matiere] / 2), f: Math.min(0.4, 0.02 * D) };
     const v = (VC_FORETS[f] || VC_FORETS.hss)[matiere];
     return {
       vc: v,
-      f: f === 'plaq' ? 0.08 : f === 'centre' ? 0.06 : Math.round(Math.min(0.3, 0.015 * D) * 100) / 100,
+      f: f === 'plaq' ? 0.08 : f === 'centre' ? 0.06 : Math.round(Math.min(0.3, (AVANCE_FORET[matiere] || AVANCE_FORET_DEFAUT) * D) * 100) / 100,
       deb: Math.round(D * (f === 'hss' ? 1 : 1.5) * 10) / 10,
     };
   }
   const dia = { vc: vcEbauche, f: 0.25, ap: 2, fx: 0.5, fz: 0.1 };
   if (type === 'rint') Object.assign(dia, { f: 0.2, ap: 1.5 });
-  if (type === 'fext') return { vc: vcFinition, f: 0.12 };
-  if (type === 'fint') return { vc: vcFinition, f: 0.1 };
+  dia.f = avanceSelonBec(dia.f, outil, 'ebauche');
+  if (type === 'fext') return { vc: vcFinition, f: avanceSelonBec(0.12, outil, 'finition') };
+  if (type === 'fint') return { vc: vcFinition, f: avanceSelonBec(0.1, outil, 'finition') };
   if (type === 'face') return { ...dia, ap: 1.5 };
   if (['gext', 'gint', 'gface', 'dext'].includes(type))
     return {

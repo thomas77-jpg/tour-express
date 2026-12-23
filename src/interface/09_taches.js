@@ -169,6 +169,14 @@ document.addEventListener('click', e => {
   } else if (a === 'fermerBilan') {
     bilan = null;
     afficherPage();
+  } else if (a === 'remettreMatiere') {
+    piece.brut.mat = changementMatiere.mat;
+    for (const { id, avant } of changementMatiere.effacees) {
+      const o = piece.ops.find(o => o.id === id);
+      if (o) o.c = { ...avant, ...o.c };
+    }
+    changementMatiere = null;
+    toutAfficher();
   } else if (a === 'annulerAuto') {
     piece.ops = bilan.gammeAvant;
     bilan = null;

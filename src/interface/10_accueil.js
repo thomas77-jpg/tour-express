@@ -67,6 +67,7 @@ function annoncer(texte, erreur) {
 // Ouvre une pièce : remet à zéro tout ce qui concernait la précédente.
 function ouvrirPiece(p, ecran) {
   piece = p;
+  changementMatiere = null;
   elementChoisi = 0;
   historique = [];
   annulations = [];

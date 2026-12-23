@@ -168,12 +168,23 @@ ${plus ? `<div class="keys quatre">${T('ul', 'Biais', 1)}${T('ur', 'Biais', 1)}$
 
 // ---------- brut
 
+// Réglages effacés par le dernier changement de matière, pour pouvoir revenir en arrière :
+// { piece, mat, effacees: [{ id, nom, avant }] }.
+let changementMatiere = null;
+function htmlMatiereChangee() {
+  const q = changementMatiere;
+  if (!q || q.piece !== piece.id) return '';
+  const noms = [...new Set(q.effacees.map(o => o.nom.toLowerCase()))].join(', ');
+  return `<div class="manque"><b>Vitesses remises pour ${MATIERES[piece.brut.mat][0].toLowerCase()}</b><br><small>Les réglages tapés à la main sont effacés : ${noms}.</small>
+${MATIERES[q.mat] ? `<button data-a="remettreMatiere">Revenir à ${MATIERES[q.mat][0].toLowerCase()}, avec mes réglages</button>` : ''}</div>`;
+}
+
 function pageBrut() {
   const creux = brutCreux || piece.brut.d0 > 0;
   return `<h2>${icone('brut')}Définition du brut</h2><div class="deux"><div class="el" id="schema">${schemaBrut()}</div>
 <div class="el lignes"><label>Nom de la pièce<input type="text" id="nom" value="${echapper(piece.nom)}"></label>
 ${champListe('brut.mat', 'Matière', Object.entries(MATIERES).map(([a, b]) => [a, b[0]]))}
-${champNombre('brut.d', 'Ø du brut')}${champNombre('brut.lg', 'Longueur de barre', 'mm', 'facultatif')}
+${htmlMatiereChangee()}${champNombre('brut.d', 'Ø du brut')}${champNombre('brut.lg', 'Longueur de barre', 'mm', 'facultatif')}
 <div class="ligne"><span>Type</span><div class="seg"><button data-a="plein" aria-pressed="${!creux}">Plein</button><button data-a="creux" aria-pressed="${creux}">Creux</button></div></div>
 ${creux ? champNombre('brut.d0', 'Ø du trou') : ''}${champNombre('brut.sur', 'Surépaisseur de face')}${champNombre('brut.sortie', 'Sortie du mandrin')}
 <div id="infosBrut">${infosBrut()}</div></div></div>

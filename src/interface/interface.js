@@ -248,9 +248,13 @@ document.addEventListener('change', e => {
     let v = t.value;
     const k = t.dataset.s;
     if (/\.tool$|\.m$/.test(k)) v = v === '' ? null : +v;
-    if (/^ops\.\d+\.tool$/.test(k)) {
-    }
+    const matiereAvant = piece.brut.mat;
     ecrireChamp(k, v);
+    // une vitesse tapée pour l'alu serait dangereuse dans l'inox : on repart des valeurs de la nouvelle matière
+    if (k === 'brut.mat' && v !== matiereAvant) {
+      const effacees = oublierReglagesMatiere(piece);
+      changementMatiere = effacees.length ? { piece: piece.id, mat: matiereAvant, effacees } : null;
+    }
     if (/^el\.\d+\.k\d$/.test(k) && v !== '-') {
       const q = k.replace(/k(\d)$/, 'v$1');
       if (!(lireChamp(q) > 0)) ecrireChamp(q, 0.5);

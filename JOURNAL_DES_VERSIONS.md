@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 1.37.0 (23/12/2026) : vitesses et avances vérifiées, bronze
+Les valeurs proposées ont été comparées à des repères de fabricants et d'enseignement. Elles sont cohérentes, plutôt prudentes. Changé :
+- Nouvelle matière : bronze (120 m/min en ébauche, 150 en finition, foret HSS 25, carbure 80, plaquettes 110). Pour un bronze dur, baisser.
+- Inox : avance des forets HSS et carbure à 0,01 × Ø (0,015 avant), alésoir à 4 m/min (6 avant).
+- Avance de tournage limitée par le rayon de bec : 0,4 × rayon en ébauche et dressage, 0,3 × rayon en finition. Un R0,8 en ébauche et un R0,4 en finition ne changent pas. Écart voulu avec la V22.
+- Changer de matière efface les vitesses, avances, passes et nombres de passes tapés à la main. Les surépaisseurs, profondeurs et approches restent. L'appli le dit sous la matière, avec un bouton pour revenir à l'ancienne matière et à ses réglages.
+
 ## 1.36.1 (22/12/2026) : gorge entre deux épaulements
 Sans reprise arrière, le code G ne change pas.
 - « Automatique » propose maintenant l'outil à tronçonner ou à gorge déjà monté pour une gorge fermée. Avant, si l'épaulement côté mandrin était plus gros que l'autre (gorge Ø20 entre Ø40 et Ø45), le retrait rapide de la reprise redescendait trop bas et touchait cet épaulement. Le contrôle voyait la collision et la proposition disparaissait sans rien dire.
